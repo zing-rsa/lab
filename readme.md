@@ -47,10 +47,19 @@ Create an enterprise grade hosting setup for various apps and services that I wa
 - Application layer          `VMs + k3s + helm (on AWS)`
 - Observability              `Grafana LGTM`
 - Secrets management         `Bitwarden Secrets Manager` (TODO: clarify injection mechanism — External Secrets Operator vs Bitwarden k8s operator? How do secrets reach pods?)
-- Ingress                    TODO: choose controller (nginx ingress vs Traefik)
-- Cert management            TODO: cert-manager (standard choice, confirm)
-- Backup/DR                  TODO: define strategy — what is backed up, how often, how is it restored?
+- Ingress                    `Nginx`
+- Cert management            `cert-manager`
+- Backup/DR                  `N/A for now`
 
+
+# rough approach: 
+
+1. Bootstrap — S3 bucket + DynamoDB table for remote state (manual one-time apply, then migrate)
+2. Networking — VPC, subnets, security groups on AWS
+3. Compute — EC2 instances + k3s install (user-data or Ansible)
+4. Core k8s — Nginx ingress + cert-manager
+5. Secrets — Bitwarden operator/ESO (worth resolving the TODO before wiring anything up)
+6. Observability — Grafana LGTM stack
 
 # Personal Goals
 
