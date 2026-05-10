@@ -99,6 +99,18 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - create agent instances
     - 
 
+TODO:
+  Core k8s — Nginx ingress + cert-manager (helm installs into the cluster)
+  Secrets — Bitwarden operator/ESO (worth resolving the TODO from readme first — how do secrets reach pods?)
+  Observability — Grafana LGTM (and resolving the self-hosted vs Cloud TODO)
+
+Also worth doing soon, while it's fresh:
+
+- Test the agent join path — bump desired_capacity to 1 in agents.tf, apply, watch a second node appear in kubectl get nodes. Validates
+all the SSM + user-data + race-fix work end to end. Drop back to 0 after.
+- Commit. A lot has changed since 4574c7b compute wip.
+- Start the maintenance log entries you actually use — IP rotation procedure has now been exercised by you doing the initial setup;
+worth confirming it matches reality.
 
 
 # Accepted tradeoffs for this project:
