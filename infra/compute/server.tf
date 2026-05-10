@@ -1,0 +1,54 @@
+resource "random_password" "k3s_token" {
+  length  = 48
+  special = false
+}
+
+resource "aws_ssm_parameter" "k3s_token" {
+  name  = "/${var.project}/k3s/token"
+  type  = "SecureString"
+  value = random_password.k3s_token.result
+}
+
+resource "aws_instance" "server" {
+  ami                    = data.aws_ami.ubuntu.id
+  instance_type          = var.instance_type
+  subnet_id              = data.terraform_remote_state.networking.outputs.public_subnet_id
+  vpc_security_group_ids = [data.terraform_remote_state.networking.outputs.nodes_sg_id]
+  iam_instance_profile   = aws_iam_instance_profile.node.name
+  key_name               = aws_key_pair.nodes.key_name
+
+  root_block_device {
+    volume_size = 30
+    volume_type = "gp3"
+  }
+
+  user_data = <<-EOF
+    #!/bin/bash
+    set -e
+
+    apt-get update -y
+    apt-get install -y awscli
+
+    TOKEN=$(aws ssm get-parameter \
+      --name "/${var.project}/k3s/token" \
+      --with-decryption \
+      --query "Parameter.Value" \
+      --output text \
+      --region ${var.aws_region})
+
+    curl -sfL https://get.k3s.io | K3S_TOKEN="$TOKEN" sh -s - server \
+      --disable traefik
+  EOF
+
+  tags = {
+    Name    = "${var.project}-server"
+    Project = var.project
+    Role    = "k3s-server"
+  }
+}
+
+resource "aws_ssm_parameter" "k3s_server_ip" {
+  name  = "/${var.project}/k3s/server-ip"
+  type  = "String"
+  value = aws_instance.server.private_ip
+}
