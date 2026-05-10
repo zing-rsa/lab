@@ -36,8 +36,14 @@ resource "aws_instance" "server" {
       --output text \
       --region ${var.aws_region})
 
+    IMDS_TOKEN=$(curl -sX PUT "http://169.254.169.254/latest/api/token" \
+      -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+    PUBLIC_IP=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+      http://169.254.169.254/latest/meta-data/public-ipv4)
+
     curl -sfL https://get.k3s.io | K3S_TOKEN="$TOKEN" sh -s - server \
-      --disable traefik
+      --disable traefik \
+      --tls-san "$PUBLIC_IP"
   EOF
 
   tags = {

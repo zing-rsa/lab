@@ -113,6 +113,15 @@ resource "aws_vpc_security_group_ingress_rule" "k3s_api" {
   description       = "k3s API server (within VPC only)"
 }
 
+resource "aws_vpc_security_group_ingress_rule" "k3s_api_home" {
+  security_group_id = aws_security_group.nodes.id
+  ip_protocol       = "tcp"
+  from_port         = 6443
+  to_port           = 6443
+  cidr_ipv4         = var.ssh_cidr
+  description       = "k3s API from home (kubectl)"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "node_to_node" {
   security_group_id            = aws_security_group.nodes.id
   ip_protocol                  = "-1"

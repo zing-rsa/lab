@@ -35,11 +35,19 @@ resource "aws_launch_template" "agent" {
       --output text \
       --region ${var.aws_region})
 
-    SERVER_IP=$(aws ssm get-parameter \
+    until SERVER_IP=$(aws ssm get-parameter \
       --name "/${var.project}/k3s/server-ip" \
       --query "Parameter.Value" \
       --output text \
-      --region ${var.aws_region})
+      --region ${var.aws_region} 2>/dev/null); do
+      echo "Waiting for k3s server IP in SSM..."
+      sleep 5
+    done
+
+    until timeout 3 bash -c "</dev/tcp/$SERVER_IP/6443" 2>/dev/null; do
+      echo "Waiting for k3s API at $SERVER_IP:6443..."
+      sleep 10
+    done
 
     curl -sfL https://get.k3s.io | \
       K3S_URL="https://$SERVER_IP:6443" \
@@ -90,4 +98,9 @@ resource "aws_autoscaling_group" "agents" {
     value               = "owned"
     propagate_at_launch = true
   }
+
+  depends_on = [
+    aws_ssm_parameter.k3s_token,
+    aws_ssm_parameter.k3s_server_ip,
+  ]
 }

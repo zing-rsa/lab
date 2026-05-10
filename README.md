@@ -1,10 +1,10 @@
 # Welcome to my homelab!
 
-This repo contains the infrastructure setup that I use to deploy most of my projects
+This repo contains the infrastructure setup that I use to deploy my home projects
 
 # Project goals
 
-Create an enterprise grade hosting setup for various apps and services that I want to run
+Create an pseudo enterprise grade hosting setup for various apps and services that I want to run
 
 - Compute and application layers are portable to any cloud provider or bare metal
     - Vendor dependencies(RDS, S3, DynamoDb) are acceptable when they are configurable and can be drop-in replaced by alternatives
@@ -68,3 +68,48 @@ Create an enterprise grade hosting setup for various apps and services that I wa
 - Sharpen up terraform skills
 - Settle on a reproducable infra setup
 - Learn more about monitoring and observability
+
+# Process followed:
+
+1. Create an account on cloud provider(AWS chosen here)
+    - create an IAM user and use this going forward
+2. Create a bootstrapping terraform project
+    - used as the initial bootstrapping setup to create s3+dynamo buckets for shared state.
+    - creates iac role (to be assumed by terraform in future)
+3. Execute the bootstrapping tf project
+    - S3 and Dynamo state setup!
+    - iac role created!
+4. Start planning networking setup
+    - Decide on AZ's
+    - Decide on public vs private subnet setups
+    - Add Internet and NAT gateways
+    - Decide on the access policy to the cluster(bastion, ssh, ssm, vpn, etc)
+5. Apply the networking setup
+6. Plan compute setup
+    - Decide on the instance types
+        - serverless? containerised? k8s? k3s?
+        - how many nodes?
+        - autoscaling policy?
+    - How do nodes find each other? 
+        - user_data script of each node sets up k3s and connects
+7. Deploy compute setup
+    - autoscaling group
+    - node security groups
+    - create server instances
+    - create agent instances
+    - 
+
+
+
+# Accepted tradeoffs for this project:
+1. Public subnets instead of private subnets + NAT gateway
+    - k3s nodes are placed in public subnets.
+    - A NAT gateway costs ~$35/month. For a homelab budget this is not justifiable.
+    - In a production environment nodes would sit in private subnets. The application load balancer or ingress would be the only internet-facing resource, in a public subnet. Nodes would never have public IPs. NAT gateways (one per AZ for HA) would handle outbound traffic. The cost is justified by the security posture.
+2. Single availability zone
+    - Homelab — no HA requirement, and cross-AZ data transfer incurs cost
+    - Production would span at minimum 2 AZs (ideally 3) so that a single AZ outage does not take down the service. k3s control plane nodes and worker nodes would be distributed across AZs. NAT gateways would be deployed per AZ to avoid cross-AZ traffic costs.
+3. Access to instances over SSH: 
+    - Direct SSH with IP restriction. Port 22 is restricted to a known home IP in the security group. No bastion host, no SSM.
+    - why: AWS SSM (Session Manager) is AWS-specific. It requires IAM instance profiles, the SSM agent, and either a VPC endpoint or internet access to reach the SSM service. This ties the access model to AWS. A bastion host is portable (it is just a VM with SSH), but adds no value when nodes are already in public subnets — a bastion is primarily useful as the single entry point into a private network.
+    - Production would use SSM or a dedicated bastion in a hardened subnet, with no SSH exposed at all. All access would be audited and time-limited.
