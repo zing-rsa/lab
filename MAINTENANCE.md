@@ -18,11 +18,27 @@ cd infra/networking
 terraform apply
 ```
 
-## 2. TLS SAN on the k3s API cert
+## 2. Fetching the admin kubeconfig
+
+The k3s admin kubeconfig lives at `/etc/rancher/k3s/k3s.yaml` on the server (root-readable only) with `127.0.0.1` as the server URL. To use it from your workstation, rewrite the URL to the DNS name:
+
+```bash
+SERVER_IP=$(terraform -chdir=infra/compute output -raw server_public_ip)
+API_FQDN=$(terraform -chdir=infra/dns output -raw k8s_api_fqdn)
+ssh ubuntu@$SERVER_IP "sudo cat /etc/rancher/k3s/k3s.yaml" \
+  | sed "s|https://127.0.0.1:6443|https://${API_FQDN}:6443|" \
+  > ~/.kube/zing-homelab
+chmod 600 ~/.kube/zing-homelab
+```
+
+After a fresh server boot, k3s takes ~60–90s to write `k3s.yaml`.
+
+
+## 3. TLS SAN on the k3s API cert
 
 The server is bootstrapped with `--tls-san <public-ip>` so kubeconfigs can hit the public IP without TLS verification errors. The SAN is pulled from IMDS at install time. If the cert doesn't include the address you're connecting to, kubectl rejects the connection.
 
-**Switching to DNS-based SAN (recommended once Route53 is in place)**
+**Server replacement (current procedure)**
 
 1. Create a Route53 A record pointing at the server (e.g. `k8s.<domain>` → server public IP).
 2. Edit `infra/compute/server.tf`, in the user-data, replace:

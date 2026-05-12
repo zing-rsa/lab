@@ -6,23 +6,22 @@ This repo contains the infrastructure setup that I use to deploy my home project
 
 Create an pseudo enterprise grade hosting setup for various apps and services that I want to run
 
-- Compute and application layers are portable to any cloud provider or bare metal
+- Application layer is portable to any cloud provider or bare metal
     - Vendor dependencies(RDS, S3, DynamoDb) are acceptable when they are configurable and can be drop-in replaced by alternatives
-    - Lock-in to AWS-native/only services (SQS, EKS) is not acceptable
-    - At no point should the infra be locked to a provider where an alternative cannot be swapped in place via config
+    - Lock-in to AWS-native/only services (SQS, EKS) is not acceptable for application layer
+    - At no point should the infra be locked to a provider where an alternative cannot be swapped in place via config - this may not be realistic for anything outside app layer
     - NB: The portability goal applies to compute and application layers. The bootstrapping infrastructure (state backend, DNS, initial networking) will always be provider-specific by necessity
 - Keep it as simple as possible. Use primitives, nothing fancy, no magic
     - Use basic VMs + k3s for application layer
     - This contributes towards the ease of the portability goal
 - Present scaling capabilities
-    - Use some form of k8s
+    - Use some form of k8s - k3s
     - I should be able to scale the nodes and pods without friction/downtime
-- Secure, enterprise grade networking
+- Secure, enterprise grade* networking
 - There should be an observability stack
-    - Grafana LGTM most likely, possibly cloud
-    - TODO: Decide self-hosted LGTM on cluster vs Grafana Cloud (tradeoff: portability vs zero-ops)
+    - Grafana LGTM most likely, self hosted
 - There should be an easy to use SDLC (dev>uat>prod)
-    - Separate namespaces on k8s 
+    - Separate namespaces on k8s
         - Consider how this differs from a production enterprise setup where there would be a separate AWS account.
     - Versioning via tags
     - Centralized CI/CD pipeline that can be used in application repos
@@ -35,6 +34,15 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - Each point where updates will need to be applied over time should be well documented and easy to reference periodically
     - Maintain a MAINTENANCE.md file
 
+
+# Personal Goals
+
+- Gain a better understanding of k8s
+- Learn more about networking
+- Sharpen up terraform skills
+- Settle on a reproducable infra setup
+- Learn more about monitoring and observability
+
 # Stack choices
 
 - Repositories               `Github`
@@ -45,8 +53,8 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 - DB                         `Postgres (RDS on AWS)`
 - Terraform state            `S3+Dynamo (on AWS)`
 - Application layer          `VMs + k3s + helm (on AWS)`
-- Observability              `Grafana LGTM`
-- Secrets management         `Bitwarden Secrets Manager` (TODO: clarify injection mechanism — External Secrets Operator vs Bitwarden k8s operator? How do secrets reach pods?)
+- Observability              `Self hosted Grafana LGTM`
+- Secrets management         `Vault + Vault Operator`
 - Ingress                    `Nginx`
 - Cert management            `cert-manager`
 - Backup/DR                  `N/A for now`
@@ -58,16 +66,11 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 2. Networking — VPC, subnets, security groups on AWS
 3. Compute — EC2 instances + k3s install (user-data or Ansible)
 4. Core k8s — Nginx ingress + cert-manager
-5. Secrets — Bitwarden operator/ESO (worth resolving the TODO before wiring anything up)
+5. Secrets — Vault
 6. Observability — Grafana LGTM stack
-
-# Personal Goals
-
-- Gain a better understanding of k8s
-- Learn more about networking
-- Sharpen up terraform skills
-- Settle on a reproducable infra setup
-- Learn more about monitoring and observability
+7. DB
+8. CI/CD
+9. Hello world?
 
 # Process followed:
 
@@ -99,9 +102,10 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - create agent instances
 
 TODO:
+  DNS? 
   Core k8s — Nginx ingress + cert-manager (helm installs into the cluster)
-  Secrets — Bitwarden operator/ESO (worth resolving the TODO from readme first — how do secrets reach pods?)
-  Observability — Grafana LGTM (and resolving the self-hosted vs Cloud TODO)
+  Secrets — Vault + Vault Secrets Operator (self-hosted on cluster)
+  Observability — self-hosted Grafana LGTM
 
 
 # Accepted tradeoffs for this project:
