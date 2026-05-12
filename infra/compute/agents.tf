@@ -18,6 +18,7 @@ resource "aws_launch_template" "agent" {
     ebs {
       volume_size = 30
       volume_type = "gp3"
+      encrypted   = true
     }
   }
 
@@ -59,9 +60,8 @@ resource "aws_launch_template" "agent" {
   tag_specifications {
     resource_type = "instance"
     tags = {
-      Name    = "${var.project}-agent"
-      Project = var.project
-      Role    = "k3s-agent"
+      Name = "${var.project}-agent"
+      Role = "k3s-agent"
     }
   }
 }
@@ -81,11 +81,6 @@ resource "aws_autoscaling_group" "agents" {
   tag {
     key                 = "Name"
     value               = "${var.project}-agent"
-    propagate_at_launch = true
-  }
-  tag {
-    key                 = "Project"
-    value               = var.project
     propagate_at_launch = true
   }
   tag {

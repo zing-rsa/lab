@@ -20,6 +20,7 @@ resource "aws_instance" "server" {
   root_block_device {
     volume_size = 30
     volume_type = "gp3"
+    encrypted   = true
   }
 
   user_data = <<-EOF
@@ -47,9 +48,8 @@ resource "aws_instance" "server" {
   EOF
 
   tags = {
-    Name    = "${var.project}-server"
-    Project = var.project
-    Role    = "k3s-server"
+    Name = "${var.project}-server"
+    Role = "k3s-server"
   }
 }
 

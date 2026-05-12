@@ -13,6 +13,13 @@ provider "aws" {
   assume_role {
     role_arn = "arn:aws:iam::533266955819:role/iac"
   }
+
+  default_tags {
+    tags = {
+      Project   = var.project
+      ManagedBy = "terraform"
+    }
+  }
 }
 
 resource "aws_vpc" "main" {
@@ -21,8 +28,7 @@ resource "aws_vpc" "main" {
   enable_dns_support   = true
 
   tags = {
-    Name    = "${var.project}-vpc"
-    Project = var.project
+    Name = "${var.project}-vpc"
   }
 }
 
@@ -33,8 +39,7 @@ resource "aws_subnet" "public" {
   map_public_ip_on_launch = true
 
   tags = {
-    Name    = "${var.project}-public"
-    Project = var.project
+    Name = "${var.project}-public"
   }
 }
 
@@ -42,8 +47,7 @@ resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 
   tags = {
-    Name    = "${var.project}-igw"
-    Project = var.project
+    Name = "${var.project}-igw"
   }
 }
 
@@ -56,8 +60,7 @@ resource "aws_route_table" "public" {
   }
 
   tags = {
-    Name    = "${var.project}-public-rt"
-    Project = var.project
+    Name = "${var.project}-public-rt"
   }
 }
 
@@ -72,8 +75,7 @@ resource "aws_security_group" "nodes" {
   vpc_id      = aws_vpc.main.id
 
   tags = {
-    Name    = "${var.project}-nodes-sg"
-    Project = var.project
+    Name = "${var.project}-nodes-sg"
   }
 }
 
