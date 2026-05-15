@@ -55,7 +55,7 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 - Application layer          `VMs + k3s + helm (on AWS)`
 - Observability              `Self hosted Grafana LGTM`
 - Secrets management         `Vault + Vault Operator`
-- Ingress                    `Nginx`
+- Ingress                    `Nginx` - Due to the recent decommissioning of this, probably change this to gateway
 - Cert management            `cert-manager`
 - Backup/DR                  `N/A for now`
 
