@@ -36,22 +36,13 @@ After a fresh server boot, k3s takes ~60–90s to write `k3s.yaml`.
 
 ## 3. TLS SAN on the k3s API cert
 
-The server is bootstrapped with `--tls-san <public-ip>` so kubeconfigs can hit the public IP without TLS verification errors. The SAN is pulled from IMDS at install time. If the cert doesn't include the address you're connecting to, kubectl rejects the connection.
+The server is bootstrapped with two SANs (`infra/compute/server.tf` user-data):
 
-**Server replacement (current procedure)**
+- `--tls-san "$PUBLIC_IP"` — the current public IP, pulled from IMDS at install time.
+- `--tls-san "k8s.<domain>"` — the stable DNS name, read from the `dns` stack (`k8s_api_fqdn`).
 
-1. Create a Route53 A record pointing at the server (e.g. `k8s.<domain>` → server public IP).
-2. Edit `infra/compute/server.tf`, in the user-data, replace:
-```
---tls-san "$PUBLIC_IP"
-```
-with:
-```
---tls-san "$PUBLIC_IP" --tls-san "k8s.<domain>"
-```
-- Keep both during cutover so old kubeconfigs don't break.
-3. `terraform apply` in `infra/compute`. The server will be replaced; the new cert includes the DNS name.
-4. Update local kubeconfig to use the DNS name as the server URL.
-5. Once migrated, drop the IP SAN.
+The DNS name is the one to use in kubeconfigs: the `compute` stack maintains the `k8s.<domain>` A record (TTL 60s) pointing at the server, so when the server is replaced the record updates and the new cert already trusts the same name — no kubeconfig changes needed. If the cert doesn't include the address you're connecting to, kubectl rejects the connection.
 
-Long-term, DNS-based SAN is what you want — it survives IP churn and is portable to any provider.
+**Dropping the IP SAN**
+
+The IP SAN is only there for the brief window before DNS propagates on a fresh build. Once you're connecting via `k8s.<domain>`, you can remove the `--tls-san "$PUBLIC_IP"` line and `terraform apply` (this replaces the server). Optional — leaving it in is harmless.

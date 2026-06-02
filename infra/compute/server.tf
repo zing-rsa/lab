@@ -44,7 +44,8 @@ resource "aws_instance" "server" {
 
     curl -sfL https://get.k3s.io | K3S_TOKEN="$TOKEN" sh -s - server \
       --disable traefik \
-      --tls-san "$PUBLIC_IP"
+      --tls-san "$PUBLIC_IP" \
+      --tls-san "${data.terraform_remote_state.dns.outputs.k8s_api_fqdn}"
   EOF
 
   tags = {
@@ -57,4 +58,16 @@ resource "aws_ssm_parameter" "k3s_server_ip" {
   name  = "/${var.project}/k3s/server-ip"
   type  = "String"
   value = aws_instance.server.private_ip
+}
+
+# Stable public DNS name for the k3s API. Owned here because compute owns the
+# server and its public IP; the zone lives in the dns stack. Low TTL so a
+# server replacement propagates quickly. The name is also baked into the
+# server's TLS SAN above so kubeconfigs can verify against it.
+resource "aws_route53_record" "k8s_api" {
+  zone_id = data.terraform_remote_state.dns.outputs.zone_id
+  name    = data.terraform_remote_state.dns.outputs.k8s_api_fqdn
+  type    = "A"
+  ttl     = 60
+  records = [aws_instance.server.public_ip]
 }

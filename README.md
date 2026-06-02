@@ -100,9 +100,16 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - node security groups
     - create server instances
     - create agent instances
+8. Create route53 zone to manage DNS
+    - apply /dns
+9. (if required) Delegate control of domain from registrar to route53(to allow subdomain registration)
+    - update nameservers with nameservers retrieved from /dns apply
+10. (if required) update compute server tls-san with a domain for k8s
+
 
 TODO:
-  DNS? 
+  DNS
+    - apply compute to set TLS SAN to k8s.zingdev.xyz
   Core k8s — Nginx ingress + cert-manager (helm installs into the cluster)
   Secrets — Vault + Vault Secrets Operator (self-hosted on cluster)
   Observability — self-hosted Grafana LGTM
