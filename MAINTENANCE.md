@@ -46,3 +46,40 @@ The DNS name is the one to use in kubeconfigs: the `compute` stack maintains the
 **Dropping the IP SAN**
 
 The IP SAN is only there for the brief window before DNS propagates on a fresh build. Once you're connecting via `k8s.<domain>`, you can remove the `--tls-san "$PUBLIC_IP"` line and `terraform apply` (this replaces the server). Optional — leaving it in is harmless.
+
+
+## 4. Platform Helm chart versions (Flux-managed)
+
+The platform HelmReleases under `gitops/infrastructure/controllers/` pin exact chart versions so a Flux reconcile never silently upgrades them. Bumping is a deliberate Git change.
+
+| Component     | File                  | Current chart |
+|---------------|-----------------------|---------------|
+| cert-manager  | `cert-manager.yaml`   | `v1.20.2`     |
+| Envoy Gateway | `envoy-gateway.yaml`  | `1.8.0`       |
+
+To upgrade one:
+
+1. Check the chart's release notes for breaking changes / CRD updates.
+2. Bump the `version:` field in the HelmRelease, commit, and push to `main`.
+3. Flux reconciles within ~1m. Watch it land:
+```bash
+kubectl get helmreleases -A -w
+```
+4. If it goes `False`, inspect and (if needed) roll back by reverting the commit:
+```bash
+kubectl describe helmrelease <name> -n <ns>
+```
+
+Find the latest chart versions with `helm search repo` (cert-manager: `https://charts.jetstack.io`) or the chart's GitHub releases (Envoy Gateway: `oci://docker.io/envoyproxy/gateway-helm`).
+
+## 5. Flux version
+
+Flux itself is bootstrapped by `infra/cluster` (currently **v2.8.8**), not by the GitOps tree. To upgrade, bump the `fluxcd/flux` provider constraint in `infra/cluster/main.tf`, then re-run the bootstrap (it's idempotent):
+
+```bash
+cd infra/cluster
+AWS_PROFILE=zing terraform init -upgrade
+AWS_PROFILE=zing terraform apply   # re-commits updated flux-system/ component manifests
+```
+
+This re-writes `gitops/clusters/lab/flux-system/` and pushes — `git pull` afterward.

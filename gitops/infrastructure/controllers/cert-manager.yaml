@@ -22,7 +22,7 @@ spec:
   chart:
     spec:
       chart: cert-manager
-      version: ">=1.16.0 <2.0.0" # TODO: pin to a specific tested version
+      version: "v1.20.2" # pinned; bump deliberately (see MAINTENANCE.md)
       sourceRef:
         kind: HelmRepository
         name: jetstack

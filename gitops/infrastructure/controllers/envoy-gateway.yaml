@@ -25,7 +25,7 @@ spec:
   chart:
     spec:
       chart: gateway-helm
-      version: ">=1.2.0 <2.0.0" # TODO: pin to a specific tested version
+      version: "1.8.0" # pinned; bump deliberately (see MAINTENANCE.md)
       sourceRef:
         kind: HelmRepository
         name: envoy-gateway
