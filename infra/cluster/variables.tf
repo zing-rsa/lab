@@ -1,7 +1,7 @@
 variable "kubeconfig_path" {
   type        = string
   description = "Path to the admin kubeconfig for the cluster (server URL must be the public FQDN, see MAINTENANCE.md §2)."
-  default     = "~/.kube/zing-homelab"
+  default     = "~/.kube/zing-lab"
 }
 
 variable "kubeconfig_context" {
@@ -34,5 +34,5 @@ variable "branch" {
 variable "flux_path" {
   type        = string
   description = "Path within the repo where the per-cluster Flux manifests live."
-  default     = "gitops/clusters/homelab"
+  default     = "gitops/clusters/lab"
 }

@@ -1,8 +1,8 @@
-# Welcome to my homelab!
+# Infra and gitops lab
 
-This repo contains the infrastructure setup that I use to deploy my home projects
+This repo holds the infra and gitops setup I use for my personal deployments
 
-# Project goals
+# Goals of the project
 
 Create an pseudo enterprise grade hosting setup for various apps and services that I want to run
 
@@ -124,10 +124,10 @@ TODO (now delivered via the gitops/ tree, reconciled by Flux):
 # Accepted tradeoffs for this project:
 1. Public subnets instead of private subnets + NAT gateway
     - k3s nodes are placed in public subnets.
-    - A NAT gateway costs ~$35/month. For a homelab budget this is not justifiable.
+    - A NAT gateway costs ~$35/month. For a lab budget this is not justifiable.
     - In a production environment nodes would sit in private subnets. The application load balancer or ingress would be the only internet-facing resource, in a public subnet. Nodes would never have public IPs. NAT gateways (one per AZ for HA) would handle outbound traffic. The cost is justified by the security posture.
 2. Single availability zone
-    - Homelab — no HA requirement, and cross-AZ data transfer incurs cost
+    - lab — no HA requirement, and cross-AZ data transfer incurs cost
     - Production would span at minimum 2 AZs (ideally 3) so that a single AZ outage does not take down the service. k3s control plane nodes and worker nodes would be distributed across AZs. NAT gateways would be deployed per AZ to avoid cross-AZ traffic costs.
 3. Access to instances over SSH: 
     - Direct SSH with IP restriction. Port 22 is restricted to a known home IP in the security group. No bastion host, no SSM.

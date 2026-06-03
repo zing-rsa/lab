@@ -1,9 +1,9 @@
 terraform {
   backend "s3" {
-    bucket         = "zing-homelab-tf-state"
+    bucket         = "zing-lab-tf-state"
     key            = "dns/terraform.tfstate"
     region         = "eu-west-1"
-    dynamodb_table = "zing-homelab-tf-locks"
+    dynamodb_table = "zing-lab-tf-locks"
     encrypt        = true
 
     assume_role = {

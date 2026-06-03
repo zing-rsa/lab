@@ -5,7 +5,7 @@ variable "aws_region" {
 
 variable "project" {
   type    = string
-  default = "zing-homelab"
+  default = "zing-lab"
 }
 
 variable "instance_type" {

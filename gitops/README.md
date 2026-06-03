@@ -8,7 +8,7 @@ makes the cluster match it. Change the cluster by committing.
 
 ```
 gitops/
-├── clusters/homelab/        # per-cluster entrypoint (Flux syncs this dir)
+├── clusters/lab/        # per-cluster entrypoint (Flux syncs this dir)
 │   ├── flux-system/         # Flux's own components (written by bootstrap)
 │   ├── infrastructure.yaml  # → infrastructure/  (controllers, then configs)
 │   └── apps.yaml            # → apps/<env>        (after infrastructure)

@@ -9,9 +9,9 @@ you change things by committing, not by re-running Terraform here.
 
 1. `compute` applied and the cluster reachable. Fetch the admin kubeconfig per
    `MAINTENANCE.md` §2 (server URL rewritten to `k8s.zingdev.xyz`) to
-   `~/.kube/zing-homelab`. Confirm:
+   `~/.kube/zing-lab`. Confirm:
    ```bash
-   KUBECONFIG=~/.kube/zing-homelab kubectl get nodes
+   KUBECONFIG=~/.kube/zing-lab kubectl get nodes
    ```
 2. This repo pushed to GitHub.
 3. A GitHub PAT (fine-grained, **contents: read/write** on this repo). Put it
@@ -27,7 +27,7 @@ terraform apply
 
 Terraform connects to the cluster with your local kubeconfig, installs the Flux
 controllers (including image automation), commits the `flux-system/` manifests
-into `gitops/clusters/homelab/`, and wires the in-cluster sync to GitHub.
+into `gitops/clusters/lab/`, and wires the in-cluster sync to GitHub.
 
 ## Verify
 
@@ -35,12 +35,12 @@ into `gitops/clusters/homelab/`, and wires the in-cluster sync to GitHub.
 flux check
 flux get kustomizations          # flux-system, infra-controllers, infra-configs, apps-*
 flux get helmreleases -A         # cert-manager, envoy-gateway
-KUBECONFIG=~/.kube/zing-homelab kubectl get pods -n dev
+KUBECONFIG=~/.kube/zing-lab kubectl get pods -n dev
 ```
 
 ## What Flux then reconciles
 
-`gitops/clusters/homelab/` is the entrypoint. It applies:
+`gitops/clusters/lab/` is the entrypoint. It applies:
 
 - `infrastructure.yaml` → platform: cert-manager + Envoy Gateway (controllers),
   then the Gateway + Let's Encrypt ClusterIssuer (configs).

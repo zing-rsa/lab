@@ -1,6 +1,6 @@
 # Maintenance
 
-Operational reference for recurring maintenance points across the homelab infra. Each section answers: *when does this need updating?* and *what's the exact procedure?*
+Operational reference for recurring maintenance points across the lab infra. Each section answers: *when does this need updating?* and *what's the exact procedure?*
 
 ---
 
@@ -27,8 +27,8 @@ SERVER_IP=$(terraform -chdir=infra/compute output -raw server_public_ip)
 API_FQDN=$(terraform -chdir=infra/dns output -raw k8s_api_fqdn)
 ssh ubuntu@$SERVER_IP "sudo cat /etc/rancher/k3s/k3s.yaml" \
   | sed "s|https://127.0.0.1:6443|https://${API_FQDN}:6443|" \
-  > ~/.kube/zing-homelab
-chmod 600 ~/.kube/zing-homelab
+  > ~/.kube/zing-lab
+chmod 600 ~/.kube/zing-lab
 ```
 
 After a fresh server boot, k3s takes ~60–90s to write `k3s.yaml`.

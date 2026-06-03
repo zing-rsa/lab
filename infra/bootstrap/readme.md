@@ -10,8 +10,8 @@ Terraform needs somewhere to store state before it can manage infrastructure —
 
 | Resource | Name | Purpose |
 |---|---|---|
-| S3 bucket | `zing-homelab-tf-state` | Stores `.tfstate` files for all modules |
-| DynamoDB table | `zing-homelab-tf-locks` | Provides state locking to prevent concurrent applies |
+| S3 bucket | `zing-lab-tf-state` | Stores `.tfstate` files for all modules |
+| DynamoDB table | `zing-lab-tf-locks` | Provides state locking to prevent concurrent applies |
 
 Both resources have `prevent_destroy = true`. To delete them you must first remove that lifecycle rule — this is intentional.
 

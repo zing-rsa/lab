@@ -29,7 +29,7 @@ provider "aws" {
 data "terraform_remote_state" "networking" {
   backend = "s3"
   config = {
-    bucket = "zing-homelab-tf-state"
+    bucket = "zing-lab-tf-state"
     key    = "networking/terraform.tfstate"
     region = "eu-west-1"
     assume_role = {
@@ -41,7 +41,7 @@ data "terraform_remote_state" "networking" {
 data "terraform_remote_state" "dns" {
   backend = "s3"
   config = {
-    bucket = "zing-homelab-tf-state"
+    bucket = "zing-lab-tf-state"
     key    = "dns/terraform.tfstate"
     region = "eu-west-1"
     assume_role = {
