@@ -1,0 +1,20 @@
+# The shared Gateway all app HTTPRoutes attach to. Lives in the controller's
+# namespace; routes from any namespace are allowed so dev/uat/prod apps can
+# bind to it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: main
+  namespace: envoy-gateway-system
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: All
+    # TODO: add an HTTPS listener once a cert is issued. With cert-manager +
+    # Gateway API you annotate this Gateway (cert-manager.io/cluster-issuer:
+    # letsencrypt) and add a TLS listener referencing the generated secret.

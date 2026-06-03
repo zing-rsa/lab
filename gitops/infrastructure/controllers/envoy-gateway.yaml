@@ -1,0 +1,29 @@
+# Envoy Gateway: the Gateway API controller. Its chart also installs the
+# Gateway API CRDs and a default GatewayClass named "eg".
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: envoy-gateway
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 24h
+  url: oci://docker.io/envoyproxy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: envoy-gateway
+  namespace: envoy-gateway-system
+spec:
+  interval: 1h
+  install:
+    createNamespace: true
+  chart:
+    spec:
+      chart: gateway-helm
+      version: ">=1.2.0 <2.0.0" # TODO: pin to a specific tested version
+      sourceRef:
+        kind: HelmRepository
+        name: envoy-gateway
+        namespace: flux-system

@@ -1,0 +1,36 @@
+# Entrypoint Kustomizations for the platform layer. Flux's flux-system
+# Kustomization syncs this directory; these in turn reconcile the rest of the
+# repo. Split into controllers (the operators/CRDs) and configs (the custom
+# resources that depend on those CRDs existing first).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-controllers
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./gitops/infrastructure/controllers
+  prune: true
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-configs
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./gitops/infrastructure/configs
+  prune: true
+  dependsOn:
+    - name: infra-controllers

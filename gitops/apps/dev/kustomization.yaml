@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dev
+resources:
+  - namespace.yaml
+  - ../base/hello-world
+# dev tracks the newest build automatically. Once your app images live in GHCR,
+# wire Flux image automation (ImageRepository/ImagePolicy/ImageUpdateAutomation)
+# and add the `# {"$imagepolicy": "flux-system:hello-world"}` marker next to the
+# tag below so Flux commits new tags here on every build.
+images:
+  - name: nginxdemos/hello
+    newTag: plain-text
+patches:
+  - target:
+      kind: HTTPRoute
+      name: hello-world
+    patch: |
+      - op: replace
+        path: /spec/hostnames/0
+        value: hello.dev.zingdev.xyz

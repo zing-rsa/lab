@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: prod
+resources:
+  - namespace.yaml
+  - ../base/hello-world
+# prod is promoted manually: bump newTag via a commit/PR, ideally the exact
+# version validated in uat.
+images:
+  - name: nginxdemos/hello
+    newTag: plain-text
+patches:
+  - target:
+      kind: HTTPRoute
+      name: hello-world
+    patch: |
+      - op: replace
+        path: /spec/hostnames/0
+        value: hello.zingdev.xyz

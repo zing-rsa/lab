@@ -28,7 +28,9 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
         - Pull request -> CI build image, push tagged to CR
         - Merge to develop -> CD deploy image to dev
         - Manual -> CD promote versioned image to uat, prod
-    - TODO: Consider a gitops flow? Argo/Flux?
+    - GitOps: hybrid model. Terraform (`infra/cluster`) bootstraps Flux; Flux then
+      reconciles the `gitops/` tree (platform + apps). Promotion dev>uat>prod is a
+      Git change. See `gitops/README.md`.
 - A log of all points of maintenance for the infrastructure setup needs to be maintained
     - EC2, k8s, Terraform, etc.
     - Each point where updates will need to be applied over time should be well documented and easy to reference periodically
@@ -49,13 +51,14 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 - Project management/kanban  `Github`
 - Container registry         `Github`
 - CI/CD (actions)            `Github`
+- GitOps / CD                `Flux (bootstrapped by Terraform)`
 - Networking                 `AWS`
 - DB                         `Postgres (RDS on AWS)`
 - Terraform state            `S3+Dynamo (on AWS)`
 - Application layer          `VMs + k3s + helm (on AWS)`
 - Observability              `Self hosted Grafana LGTM`
 - Secrets management         `Vault + Vault Operator`
-- Ingress                    `Nginx` - Due to the recent decommissioning of this, probably change this to gateway
+- Ingress                    `Gateway API (Envoy Gateway)` - replaced Nginx after its decommissioning
 - Cert management            `cert-manager`
 - Backup/DR                  `N/A for now`
 
@@ -100,19 +103,22 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - node security groups
     - create server instances
     - create agent instances
-8. Create route53 zone to manage DNS
+8. Create route53 zone to manage DNS (/dns)
     - apply /dns
-9. (if required) Delegate control of domain from registrar to route53(to allow subdomain registration)
+9. Delegate control of domain from registrar to route53(to allow subdomain registration)
     - update nameservers with nameservers retrieved from /dns apply
-10. (if required) update compute server tls-san with a domain for k8s
+10. Update compute server tls-san with a domain for k8s
+11. Bootstrap Flux onto the cluster (/cluster) — Terraform installs Flux, points it at gitops/
+    - apply /cluster
+12. GitOps takes over: Flux reconciles the gitops/ tree
 
 
-TODO:
-  DNS
-    - apply compute to set TLS SAN to k8s.zingdev.xyz
-  Core k8s — Nginx ingress + cert-manager (helm installs into the cluster)
+TODO (now delivered via the gitops/ tree, reconciled by Flux):
+  Core k8s — Gateway API (Envoy Gateway) + cert-manager  [scaffolded]
   Secrets — Vault + Vault Secrets Operator (self-hosted on cluster)
   Observability — self-hosted Grafana LGTM
+  external-dns — auto-manage Route53 records for HTTPRoute hostnames
+  HTTPS — cert-manager-issued certs on the Gateway TLS listener
 
 
 # Accepted tradeoffs for this project:
