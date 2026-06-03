@@ -28,7 +28,7 @@ variable "github_token" {
 
 variable "branch" {
   type    = string
-  default = "master"
+  default = "main"
 }
 
 variable "flux_path" {

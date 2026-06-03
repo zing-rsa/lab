@@ -2,5 +2,5 @@ github_owner      = "your-github-username"
 github_repository = "lab"
 github_token      = "github_pat_xxx" # fine-grained PAT, contents read/write on this repo only
 
-# branch          = "master"
+# branch          = "main"
 # kubeconfig_path = "~/.kube/zing-lab"
