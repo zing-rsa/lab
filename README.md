@@ -1,6 +1,6 @@
 # Infra and gitops lab
 
-This repo holds the infra and gitops setup I use for my personal deployments
+Infra and gitops setup I use for my personal deployments
 
 # Goals of the project
 
@@ -68,7 +68,7 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 1. Bootstrap — S3 bucket + DynamoDB table for remote state (manual one-time apply, then migrate)
 2. Networking — VPC, subnets, security groups on AWS
 3. Compute — EC2 instances + k3s install (user-data or Ansible)
-4. Core k8s — Nginx ingress + cert-manager
+4. Core k8s — Gateway API ingress + cert-manager
 5. Secrets — Vault
 6. Observability — Grafana LGTM stack
 7. DB
