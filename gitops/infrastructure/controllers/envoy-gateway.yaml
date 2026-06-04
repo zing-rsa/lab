@@ -1,5 +1,6 @@
 # Envoy Gateway: the Gateway API controller. Its chart also installs the
-# Gateway API CRDs and a default GatewayClass named "eg".
+# Gateway API CRDs, but NOT a GatewayClass — that's declared separately in
+# infrastructure/configs/gatewayclass.yaml.
 apiVersion: v1
 kind: Namespace
 metadata:

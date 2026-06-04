@@ -1,0 +1,11 @@
+# The GatewayClass is the "make/model" that ties a Gateway to a controller.
+# The gateway-helm chart installs the Envoy Gateway controller and the Gateway
+# API CRDs, but it does NOT create a GatewayClass — so we declare it here.
+# Without this, any Gateway referencing `eg` sits forever in "Waiting for
+# controller" and no Envoy proxy is provisioned.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
