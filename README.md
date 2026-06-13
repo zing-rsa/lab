@@ -111,14 +111,16 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 11. Bootstrap Flux onto the cluster (/cluster) — Terraform installs Flux, points it at gitops/
     - apply /cluster
 12. GitOps takes over: Flux reconciles the gitops/ tree
+13. Setup: Core k8s — Gateway API (Envoy Gateway) + cert-manager  [scaffolded]
+14. external-dns — auto-manage Route53 records for HTTPRoute hostnames
+15. HTTPS — cert-manager-issued certs on the Gateway TLS listener
+    - hello.zingdev.xyz is up!
 
 
 TODO (now delivered via the gitops/ tree, reconciled by Flux):
-  Core k8s — Gateway API (Envoy Gateway) + cert-manager  [scaffolded]
+  Finish Cluster autoscaling. CA is running in cluster but it doesn't scale the nodes
   Secrets — Vault + Vault Secrets Operator (self-hosted on cluster)
   Observability — self-hosted Grafana LGTM
-  external-dns — auto-manage Route53 records for HTTPRoute hostnames
-  HTTPS — cert-manager-issued certs on the Gateway TLS listener
 
 
 # Accepted tradeoffs for this project:
