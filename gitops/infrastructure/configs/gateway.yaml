@@ -21,15 +21,16 @@ metadata:
 spec:
   gatewayClassName: eg
   listeners:
+    # HTTP only carries the redirect to HTTPS. `from: Same` keeps app routes
+    # (in dev/uat/prod) off :80 — they attach only to the HTTPS listeners below
+    # — so the catch-all redirect route in this namespace is the only thing
+    # served on :80. See configs/http-redirect.yaml.
     - name: http
       protocol: HTTP
       port: 80
       allowedRoutes:
         namespaces:
-          from: All
-    # Apex/root. NOT covered by *.zingdev.xyz (a wildcard matches exactly one
-    # label), so it needs its own listener; cert-manager adds zingdev.xyz to the
-    # cert SANs. Serving it still requires an HTTPRoute with hostname zingdev.xyz.
+          from: Same
     - name: https-apex
       protocol: HTTPS
       port: 443

@@ -4,3 +4,4 @@ resources:
   - gatewayclass.yaml
   - gateway.yaml
   - cluster-issuer.yaml
+  - http-redirect.yaml
