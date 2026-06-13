@@ -13,6 +13,14 @@ resource "aws_launch_template" "agent" {
     security_groups             = [data.terraform_remote_state.networking.outputs.nodes_sg_id]
   }
 
+  # Match the server: enforce IMDSv2 and allow pods (one extra hop) to reach
+  # IMDS, so controllers scheduled onto an agent can also assume the node role.
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
+
   block_device_mappings {
     device_name = "/dev/sda1"
     ebs {
@@ -50,9 +58,19 @@ resource "aws_launch_template" "agent" {
       sleep 10
     done
 
+    IMDS_TOKEN=$(curl -sX PUT "http://169.254.169.254/latest/api/token" \
+      -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+    PUBLIC_IP=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+      http://169.254.169.254/latest/meta-data/public-ipv4)
+    PRIVATE_IP=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+      http://169.254.169.254/latest/meta-data/local-ipv4)
+
+    # Advertise the public IP (see server.tf) so an agent that ends up running
+    # the ingress proxy also surfaces a routable address to external-dns.
     curl -sfL https://get.k3s.io | \
       K3S_URL="https://$SERVER_IP:6443" \
       K3S_TOKEN="$TOKEN" \
+      INSTALL_K3S_EXEC="--node-ip $PRIVATE_IP --node-external-ip $PUBLIC_IP" \
       sh -
   EOF
   )

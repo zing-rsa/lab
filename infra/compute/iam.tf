@@ -35,6 +35,30 @@ data "aws_iam_policy_document" "node" {
     ]
     resources = ["*"]
   }
+
+  # Route53 access for in-cluster controllers that manage DNS via the node's
+  # instance profile (k3s has no IRSA): external-dns (creates/updates app
+  # records) and cert-manager (DNS-01 ACME challenges). Zone-scoped writes;
+  # discovery + change-status actions can't be resource-scoped by AWS.
+  statement {
+    sid = "Route53Discovery"
+    actions = [
+      "route53:ListHostedZones",
+      "route53:ListHostedZonesByName",
+      "route53:ListTagsForResource",
+      "route53:GetChange",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid = "Route53Records"
+    actions = [
+      "route53:ChangeResourceRecordSets",
+      "route53:ListResourceRecordSets",
+    ]
+    resources = ["arn:aws:route53:::hostedzone/${data.terraform_remote_state.dns.outputs.zone_id}"]
+  }
 }
 
 resource "aws_iam_role_policy" "node" {
