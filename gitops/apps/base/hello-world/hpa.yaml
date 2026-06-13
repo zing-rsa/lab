@@ -1,0 +1,22 @@
+# Scales hello-world on CPU load (requires the container's cpu request, which is
+# set in deployment.yaml — HPA CPU % is measured against it). When replicas grow
+# past what the node can hold, the pods go pending and cluster-autoscaler adds an
+# agent. Each env overlay (dev/uat/prod) gets its own HPA via the base.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: hello-world
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: hello-world
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

@@ -54,9 +54,10 @@ The platform HelmReleases under `gitops/infrastructure/controllers/` pin exact c
 
 | Component     | File                  | Current chart |
 |---------------|-----------------------|---------------|
-| cert-manager  | `cert-manager.yaml`   | `v1.20.2`     |
-| Envoy Gateway | `envoy-gateway.yaml`  | `1.8.0`       |
-| external-dns  | `external-dns.yaml`   | `1.16.1`      |
+| cert-manager       | `cert-manager.yaml`        | `v1.20.2`     |
+| Envoy Gateway      | `envoy-gateway.yaml`       | `1.8.0`       |
+| external-dns       | `external-dns.yaml`        | `1.16.1`      |
+| cluster-autoscaler | `cluster-autoscaler.yaml`  | `9.46.6`      |
 
 To upgrade one:
 

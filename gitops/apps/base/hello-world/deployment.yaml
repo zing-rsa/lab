@@ -3,7 +3,8 @@ kind: Deployment
 metadata:
   name: hello-world
 spec:
-  replicas: 1
+  # replicas intentionally unset — the HorizontalPodAutoscaler (hpa.yaml) owns
+  # the replica count. Setting it here would make Flux fight the HPA on reconcile.
   selector:
     matchLabels:
       app: hello-world

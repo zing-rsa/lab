@@ -1,0 +1,52 @@
+# cluster-autoscaler: watches for unschedulable (pending) pods and scales the
+# agent ASG up (from 0), and scales idle agents back down. Drives the existing
+# zing-lab-agents ASG via tag auto-discovery (the ASG carries the
+# k8s.io/cluster-autoscaler/{enabled,zing-lab} tags set in infra/compute).
+#
+# AWS auth: the k3s node instance role (infra/compute/iam.tf, ClusterAutoscaler
+# statement) via IMDS — no static creds, no IRSA. Needs IMDS hop limit 2 (set
+# on the nodes in Phase 2). Runs in kube-system so it can use the
+# system-cluster-critical priority class.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: autoscaler
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: https://kubernetes.github.io/autoscaler
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cluster-autoscaler
+  namespace: kube-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: cluster-autoscaler
+      version: "9.46.6" # pinned; bump deliberately (see MAINTENANCE.md). Verify against the chart releases.
+      sourceRef:
+        kind: HelmRepository
+        name: autoscaler
+        namespace: flux-system
+  values:
+    cloudProvider: aws
+    awsRegion: eu-west-1
+    autoDiscovery:
+      # Builds --node-group-auto-discovery=asg:tag=k8s.io/cluster-autoscaler/enabled,k8s.io/cluster-autoscaler/zing-lab
+      clusterName: zing-lab
+    extraArgs:
+      # Lab-tuned scale-down: reclaim idle agents quickly to save cost. Allow
+      # scale-down of nodes running non-DaemonSet kube-system pods (safe here —
+      # the control plane lives on the server, not the agents).
+      scale-down-unneeded-time: 5m
+      scale-down-delay-after-add: 5m
+      skip-nodes-with-system-pods: false
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
