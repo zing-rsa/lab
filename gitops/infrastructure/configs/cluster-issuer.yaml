@@ -1,33 +1,40 @@
-# Let's Encrypt issuer. TODO before this works:
-#   1. Confirm the ACME contact email.
-#   2. Pick a solver and fill it in:
-#      - DNS-01 via Route53 (shown) works for wildcards and needs no inbound
-#        traffic, but cert-manager needs Route53 permissions. Easiest path:
-#        attach a policy to the k3s node IAM role (infra/compute/iam.tf) allowing
-#        route53:GetChange + route53:ChangeResourceRecordSets on the hosted zone,
-#        and set hostedZoneID to the infra/dns `zone_id` output.
-#      - HTTP-01 via Gateway API (commented) needs the Gateway's HTTP listener
-#        reachable from the internet on port 80.
-#   3. Start against the Let's Encrypt staging server to avoid rate limits,
-#      then switch to production.
+# Let's Encrypt issuers for cert-manager, solving via DNS-01 over Route53.
+#
+# Why DNS-01: works behind a single/dynamic public IP, needs no inbound traffic,
+# and supports wildcards (one cert covers every app in an env). cert-manager
+# authenticates to Route53 with AMBIENT credentials — the k3s node's instance
+# role (infra/compute/iam.tf grants the Route53 perms) reached via IMDS. That
+# needs IMDS hop limit 2 (set on the nodes in Phase 2). No static keys here.
+#
+# Two issuers on purpose: validate the whole flow against STAGING first
+# (untrusted certs, but generous rate limits), then flip the Gateway annotation
+# (configs/gateway.yaml) to prod for browser-trusted certs.
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  name: letsencrypt
+  name: letsencrypt-staging
 spec:
   acme:
-    server: https://acme-v02.api.letsencrypt.org/directory
-    email: robert@precium.com # TODO: confirm
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
     privateKeySecretRef:
-      name: letsencrypt-account-key
+      name: letsencrypt-staging-account-key
     solvers:
       - dns01:
           route53:
             region: eu-west-1
-            hostedZoneID: "" # TODO: infra/dns output zone_id
-      # - http01:
-      #     gatewayHTTPRoute:
-      #       parentRefs:
-      #         - name: main
-      #           namespace: envoy-gateway-system
-      #           kind: Gateway
+            hostedZoneID: Z092656412SU9NLZSNI6H
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod-account-key
+    solvers:
+      - dns01:
+          route53:
+            region: eu-west-1
+            hostedZoneID: Z092656412SU9NLZSNI6H

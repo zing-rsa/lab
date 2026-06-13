@@ -1,11 +1,23 @@
 # The shared Gateway all app HTTPRoutes attach to. Lives in the controller's
 # namespace; routes from any namespace are allowed so dev/uat/prod apps can
 # bind to it.
+#
+# TLS: the cert-manager.io/cluster-issuer annotation drives cert-manager's
+# gateway-shim — it reads the HTTPS listeners' hostnames and issues one
+# Certificate (SANs = the wildcards below) into the secret named in
+# certificateRefs. The wildcard-per-env listeners mean any app HTTPRoute whose
+# hostname matches (e.g. hello.dev.zingdev.xyz → *.dev.zingdev.xyz) attaches to
+# the HTTPS listener automatically — no per-app or per-cert changes.
+#
+# Start on staging; flip this annotation to letsencrypt-prod once the flow is
+# verified (then delete the cert+secret to force a clean re-issue).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: main
   namespace: envoy-gateway-system
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-staging
 spec:
   gatewayClassName: eg
   listeners:
@@ -15,6 +27,50 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
-    # TODO: add an HTTPS listener once a cert is issued. With cert-manager +
-    # Gateway API you annotate this Gateway (cert-manager.io/cluster-issuer:
-    # letsencrypt) and add a TLS listener referencing the generated secret.
+    # Apex/root. NOT covered by *.zingdev.xyz (a wildcard matches exactly one
+    # label), so it needs its own listener; cert-manager adds zingdev.xyz to the
+    # cert SANs. Serving it still requires an HTTPRoute with hostname zingdev.xyz.
+    - name: https-apex
+      protocol: HTTPS
+      port: 443
+      hostname: "zingdev.xyz"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: zingdev-wildcard-tls
+    - name: https-prod
+      protocol: HTTPS
+      port: 443
+      hostname: "*.zingdev.xyz"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: zingdev-wildcard-tls
+    - name: https-dev
+      protocol: HTTPS
+      port: 443
+      hostname: "*.dev.zingdev.xyz"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: zingdev-wildcard-tls
+    - name: https-uat
+      protocol: HTTPS
+      port: 443
+      hostname: "*.uat.zingdev.xyz"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: zingdev-wildcard-tls

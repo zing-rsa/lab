@@ -56,6 +56,7 @@ The platform HelmReleases under `gitops/infrastructure/controllers/` pin exact c
 |---------------|-----------------------|---------------|
 | cert-manager  | `cert-manager.yaml`   | `v1.20.2`     |
 | Envoy Gateway | `envoy-gateway.yaml`  | `1.8.0`       |
+| external-dns  | `external-dns.yaml`   | `1.16.1`      |
 
 To upgrade one:
 
@@ -83,3 +84,22 @@ AWS_PROFILE=zing terraform apply   # re-commits updated flux-system/ component m
 ```
 
 This re-writes `gitops/clusters/lab/flux-system/` and pushes — `git pull` afterward.
+
+## 6. TLS certificate renewal & monitoring
+
+cert-manager renews the Gateway's `zingdev-wildcard-tls` cert automatically at ~2/3 of its lifetime (~30 days before expiry for a 90-day Let's Encrypt cert): it re-runs the DNS-01 challenge via the node role, rewrites the Secret, and Envoy reloads it with no restart. No manual step under normal operation.
+
+The ACME issuers (`configs/cluster-issuer.yaml`) intentionally have **no contact email**, so Let's Encrypt sends **no expiry warnings**. Renewal is reliable, but a silent failure (e.g. Route53 perms changed, IMDS access broken, ACME account key lost) would otherwise go unnoticed until the cert lapses. Cover that with monitoring rather than email:
+
+- Once the observability stack is up, alert on cert-manager's metric `certmanager_certificate_expiration_timestamp_seconds` — fire when expiry is under ~15 days (renewal should have happened by then).
+- Manual spot-check any time:
+```bash
+kubectl get certificate -A          # READY should be True; check the renewal time
+kubectl describe certificate zingdev-wildcard-tls -n envoy-gateway-system
+```
+- If a renewal is stuck, inspect the chain: `kubectl get certificaterequest,order,challenge -n envoy-gateway-system` and `kubectl logs -n cert-manager deploy/cert-manager`.
+
+**Switching staging ↔ production:** the active issuer is set by the `cert-manager.io/cluster-issuer` annotation on the Gateway (`configs/gateway.yaml`). After changing it, force a clean re-issue:
+```bash
+kubectl delete certificate,secret zingdev-wildcard-tls -n envoy-gateway-system
+```
