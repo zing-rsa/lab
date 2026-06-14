@@ -51,8 +51,9 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 - Project management/kanban  `Github`
 - Container registry         `Github`
 - CI/CD (actions)            `Github`
-- GitOps / CD                `Flux (bootstrapped by Terraform)`
 - Networking                 `Hetzner`
+- DNS                        `Cloudflare`
+- GitOps / CD                `Flux (bootstrapped by Terraform)`
 - DB                         `Postgres (CloudNativePg)`
 - Terraform state            `S3+Dynamo (on AWS)`
 - Application layer          `VMs + k3s + helm/kustomize (on Hetzner)`
