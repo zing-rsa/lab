@@ -66,11 +66,11 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 
 # rough approach: 
 
-1. Bootstrap 
+1. Bootstrap (done)
     - S3 bucket + DynamoDB table for remote state (manual one-time apply, then migrate)
-2. Networking 
+2. Networking (done)
     - Network Setup, Bastion/Nat
-3. Compute 
+3. Compute (done)
     - Hetzner instances - server and worker, k3s bootstrap
 4. Core k8s
     - Gateway API ingress 

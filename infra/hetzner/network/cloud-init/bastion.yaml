@@ -1,0 +1,35 @@
+#cloud-config
+# Bastion / NAT gateway for the private Hetzner network.
+#  - Brings up the private NIC (enp7s0) via DHCP. The bastion is dual-homed, and
+#    Hetzner's image does NOT reliably auto-configure the *secondary* (private)
+#    NIC at boot, so we configure it explicitly via netplan. (Private-only nodes
+#    are single-NIC and configure automatically, so they need no such file.)
+#    Hetzner's DHCP supplies only the 10.0.0.0/16 route here (no default route),
+#    so the public default via eth0 is unaffected — no self-loop on the gateway.
+#  - Enables IPv4 forwarding so it can route on behalf of the private nodes.
+#  - MASQUERADEs any traffic leaving the private range (10.0.0.0/16) out to the
+#    internet. The rule matches on source/dest range rather than an interface
+#    name, so it is robust to Hetzner NIC naming (public iface is usually eth0).
+#  - iptables-persistent restores the rule across reboots.
+package_update: true
+packages:
+  - iptables-persistent
+
+write_files:
+  - path: /etc/netplan/60-private.yaml
+    permissions: "0600"
+    content: |
+      network:
+        version: 2
+        ethernets:
+          enp7s0:
+            dhcp4: true
+  - path: /etc/sysctl.d/99-nat.conf
+    content: |
+      net.ipv4.ip_forward = 1
+
+runcmd:
+  - netplan apply
+  - sysctl --system
+  - iptables -t nat -A POSTROUTING -s 10.0.0.0/16 ! -d 10.0.0.0/16 -j MASQUERADE
+  - netfilter-persistent save
