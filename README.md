@@ -28,8 +28,8 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
         - Pull request -> CI build image, push tagged to CR
         - Merge to develop -> CD deploy image to dev
         - Manual -> CD promote versioned image to uat, prod
-    - GitOps: hybrid model. Terraform (`infra/cluster`) bootstraps Flux; Flux then
-      reconciles the `gitops/` tree (platform + apps). Promotion dev>uat>prod is a
+    - GitOps: hybrid model. Terraform (`infra/hetzner/platform`) bootstraps Flux; Flux
+      then reconciles the `gitops/` tree (platform + apps). Promotion dev>uat>prod is a
       Git change.
 - A log of all points of maintenance for the infrastructure setup needs to be maintained
     - Servers, k8s, Terraform, etc.
@@ -72,20 +72,23 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - Network Setup, Bastion/Nat
 3. Compute (done)
     - Hetzner instances - server and worker, k3s bootstrap
-4. Core k8s
-    - Gateway API ingress 
-    - external-dns 
-    - cert-manager 
-    - autoscaler
-5. Secrets 
+4. Platform bootstrap (done)
+    - `infra/hetzner/platform`: Hetzner CCM, CSI, cluster-autoscaler
+    - Bootstrap secrets (hcloud token, Cloudflare token)
+    - Flux bootstrapped from Terraform - the Terraform -> GitOps handoff
+5. Core k8s via GitOps (`gitops/`)  (next)
+    - Gateway API ingress (Envoy Gateway)
+    - external-dns (Cloudflare)
+    - cert-manager (DNS-01 wildcards)
+6. Secrets
     - Vault
-6. Observability 
+7. Observability
     - Grafana LGTM stack
-7. DB
+8. DB
     - CloudnativePg
-8. Hello world?
-9. CI/CD
-10. Application?
+9. Hello world?
+10. CI/CD
+11. Application?
 
 # Process followed:
 

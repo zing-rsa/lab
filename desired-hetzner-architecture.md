@@ -62,15 +62,22 @@ deterministic and reproducible:
   resolvers (1.1.1.1 / 8.8.8.8). Without these, the in-node k3s install can't
   reach `get.k3s.io`.
 
-## gitops
-- Bootstrap Flux from IaC (`infra/hetzner/cluster`).
+## platform (Terraform, `infra/hetzner/platform`)
+Provider-specific cloud glue that must exist before GitOps. Kept in Terraform (not
+`gitops/`) so the gitops tree stays portable.
 - hcloud cloud-controller-manager (CCM) — provisions the ingress LB, wires node
   addresses, sets correct providerIDs.
 - hcloud CSI — volumes (needed by CloudNativePG, Vault, observability).
 - cluster-autoscaler — official **hcloud** provider (not an ASG).
+- bootstrap secrets — hcloud token, Cloudflare token, Flux deploy key.
+- Flux — bootstrapped here, then reconciles the `gitops/` tree on `main`.
+
+## gitops (Flux, `gitops/`)
+Portable workloads, where the cloud provider is just config (drop-in replaceable).
 - external-dns — talking to Cloudflare.
 - cert-manager — DNS-01 **wildcard** certs, **hierarchical** naming
   (`<svc>.<env>.zingdev.xyz` → one wildcard per env: `*.dev`, `*.uat`, `*.prod`).
+- Gateway API ingress (Envoy Gateway).
 - CloudNativePG — in-cluster Postgres (HA, automated backups/PITR to
   object storage). Most portable + most learning vs. RDS.
 
