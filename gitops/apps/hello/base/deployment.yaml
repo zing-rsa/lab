@@ -1,10 +1,10 @@
 # traefik/whoami: a tiny HTTP server that echoes request/headers — handy for confirming
-# routing, TLS termination and which pod served you.
+# routing, TLS termination and which pod served you. Namespace and image tag are set by
+# the per-env overlay (the overlay is where you pin/promote the tag).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: hello
-  namespace: dev
   labels:
     app: hello
 spec:

@@ -1,5 +1,7 @@
-# App overlays. Add a per-app directory and list it here as workloads land.
+# App overlays, one entry per env deployment. Add a per-app directory as workloads land.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - hello
+  - hello/dev
+  - hello/uat
+  - hello/prod

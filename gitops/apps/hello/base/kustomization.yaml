@@ -1,0 +1,6 @@
+# Shared workload, env-agnostic. Overlays add the namespace and the HTTPRoute.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml

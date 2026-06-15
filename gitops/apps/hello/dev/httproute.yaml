@@ -1,0 +1,17 @@
+# dev routing: hello.dev.zingdev.xyz on the dev-https listener (TLS via wildcard-dev).
+# Namespace is injected by the overlay; parentRef.namespace stays envoy-gateway-system.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: hello
+spec:
+  parentRefs:
+    - name: main
+      namespace: envoy-gateway-system
+      sectionName: dev-https
+  hostnames:
+    - hello.dev.zingdev.xyz
+  rules:
+    - backendRefs:
+        - name: hello
+          port: 80
