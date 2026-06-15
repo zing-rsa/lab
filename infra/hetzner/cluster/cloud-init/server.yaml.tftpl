@@ -4,6 +4,9 @@
 #  - cp-1/2 wait for cp-0's API, then join as additional servers (etcd quorum).
 #  - Cloud controller is disabled and kubelet runs cloud-provider=external so the
 #    hcloud CCM (next step) owns providerIDs / LBs. Nodes stay tainted until then.
+#  - Control-plane is dedicated: tainted CriticalAddonsOnly=true:NoExecute so normal
+#    workloads do NOT run here. k3s's bundled add-ons tolerate it; the static worker is
+#    the home for everything else. Autoscaled workers are NOT tainted (schedulable).
 #  - Private-only node: the single IP-bearing NIC is the private one, so flannel +
 #    --node-ip bind to the private network automatically (no --flannel-iface needed).
 #  - Hetzner does NOT give private-only nodes a default route or DNS, so we set both
@@ -47,6 +50,7 @@ write_files:
         --disable servicelb \
         --disable-cloud-controller \
         --kubelet-arg cloud-provider=external \
+        --node-taint CriticalAddonsOnly=true:NoExecute \
         --tls-san "${first_cp_ip}" \
         --tls-san 127.0.0.1
 

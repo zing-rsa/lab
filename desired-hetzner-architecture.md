@@ -18,10 +18,19 @@ Living design doc — refined as decisions are made. Companion to
 - x86 (`cx`-class) fleet. ARM (CAX) was the original intent for cost, but CAX
   was out of stock in fsn1 at build time; standardised on x86 `cx23`
   (2 vCPU / 4 GiB, ~3.49 EUR/mo) so bastion and nodes share one arch.
-- 4/5 nodes
-    - 3 HA k3s control-plane nodes (HA = etcd quorum across the 3)
-    - 1/2 workers
-    - 5 x `cx23` ~3.49 EUR = ~17 EUR/mo
+- nodes
+    - 3 HA k3s control-plane nodes (HA = etcd quorum across the 3), static. Dedicated:
+      tainted `CriticalAddonsOnly=true:NoExecute` so no normal workloads run on them.
+    - 1 static baseline worker (`worker_count = 1`). REQUIRED, not optional: with the
+      control-plane tainted, this is the always-on home for cluster-critical pods that
+      don't tolerate the CP taint (CCM, CSI controller, autoscaler, Flux) plus baseline
+      apps. Without it nothing could schedule and the autoscaler could never start to
+      create more nodes (deadlock).
+    - Additional workers: cluster-autoscaler (hcloud pool), min 0 / max 3 `cx23`. Scales
+      from zero on top of the static worker under scheduling pressure. Autoscaled nodes
+      are untainted (schedulable).
+    - ~3.49 EUR per `cx23`/mo (3 CP + 1 worker baseline = ~14 EUR/mo, +~3.49 per
+      autoscaled node).
 - 1 Load Balancer (ingress only): ~6 EUR/mo
     - CCM-managed, provisioned automatically by the Envoy Gateway
       `LoadBalancer` service. Carries app traffic (80/443).

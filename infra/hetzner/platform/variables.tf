@@ -27,3 +27,87 @@ variable "csi_chart_version" {
   type        = string
   default     = "2.21.2"
 }
+
+variable "github_owner" {
+  description = "GitHub owner/org of the gitops repo. Also the owner the GITHUB_TOKEN (env) authenticates as."
+  type        = string
+  default     = "zing-rsa"
+}
+
+variable "github_repository" {
+  description = "GitHub repo Flux reconciles (this repo). The gitops tree lives at its root under flux_path."
+  type        = string
+  default     = "lab"
+}
+
+variable "flux_path" {
+  description = "Path in the repo Flux owns and reconciles. flux-system lands at <flux_path>/flux-system."
+  type        = string
+  default     = "gitops"
+}
+
+variable "cloudflare_api_token" {
+  description = "Cloudflare API token (Zone:Read + DNS:Edit, scoped to the zone). Bootstrap secret-zero for external-dns and cert-manager until Vault. Supply via TF_VAR_cloudflare_api_token."
+  type        = string
+  sensitive   = true
+}
+
+variable "cert_manager_namespace" {
+  description = "Namespace cert-manager runs in; the cloudflare token secret is created here for it to consume."
+  type        = string
+  default     = "cert-manager"
+}
+
+variable "external_dns_namespace" {
+  description = "Namespace external-dns runs in; the cloudflare token secret is created here for it to consume."
+  type        = string
+  default     = "external-dns"
+}
+
+variable "location" {
+  description = "Hetzner location for autoscaled nodes (the node group 'region'). Match the cluster stack."
+  type        = string
+  default     = "nbg1"
+}
+
+variable "image" {
+  description = "Base image for autoscaled nodes. Match the cluster stack."
+  type        = string
+  default     = "ubuntu-24.04"
+}
+
+variable "autoscaler_chart_version" {
+  description = "Pinned cluster-autoscaler Helm chart version. Track in MAINTENANCE.md."
+  type        = string
+  default     = "9.57.0"
+}
+
+variable "autoscaler_pool_name" {
+  description = "Name of the autoscaler-managed node pool. Servers it creates are labelled with this; static CP/worker nodes are not part of it."
+  type        = string
+  default     = "autoscaled"
+}
+
+variable "autoscaler_min" {
+  description = "Minimum nodes in the autoscaled pool. Default 0: the static worker (cluster worker_count) is the baseline, and the autoscaler adds nodes from zero only under scheduling pressure. Raise it to keep extra warm capacity."
+  type        = number
+  default     = 0
+}
+
+variable "autoscaler_max" {
+  description = "Maximum nodes in the autoscaled pool."
+  type        = number
+  default     = 3
+}
+
+variable "autoscaler_instance_type" {
+  description = "Hetzner server type for autoscaled nodes."
+  type        = string
+  default     = "cx23"
+}
+
+variable "autoscaler_ssh_key" {
+  description = "Name of an hcloud SSH key to install on autoscaled nodes for debug access via the bastion."
+  type        = string
+  default     = "zing-lab-ubu-zing-admin"
+}

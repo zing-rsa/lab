@@ -11,3 +11,24 @@ provider "helm" {
     config_path = pathexpand(var.kubeconfig_path)
   }
 }
+
+# Only used at bootstrap to register Flux's SSH deploy key on the repo.
+# Reads the API token from the GITHUB_TOKEN environment variable.
+provider "github" {
+  owner = var.github_owner
+}
+
+# Bootstraps Flux into the cluster and commits its manifests to the repo over SSH.
+# Talks to the cluster via the same tunnelled kubeconfig as the other providers.
+provider "flux" {
+  kubernetes = {
+    config_path = pathexpand(var.kubeconfig_path)
+  }
+  git = {
+    url = "ssh://git@github.com/${var.github_owner}/${var.github_repository}.git"
+    ssh = {
+      username    = "git"
+      private_key = tls_private_key.flux.private_key_pem
+    }
+  }
+}

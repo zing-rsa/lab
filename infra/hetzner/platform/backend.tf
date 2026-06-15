@@ -10,6 +10,18 @@ terraform {
       source  = "hashicorp/helm"
       version = "~> 2.17"
     }
+    flux = {
+      source  = "fluxcd/flux"
+      version = "~> 1.8"
+    }
+    github = {
+      source  = "integrations/github"
+      version = "~> 6.12"
+    }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.0"
+    }
   }
 
   backend "s3" {

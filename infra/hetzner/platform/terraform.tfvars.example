@@ -1,7 +1,23 @@
-# Supply the token via the environment, not a file:
-#   export TF_VAR_hcloud_token=<your-hcloud-api-token>
+# Secrets/credentials are supplied via the environment, not a file:
+#   export TF_VAR_hcloud_token=<hcloud-api-token>
+#   export TF_VAR_cloudflare_api_token=<cloudflare-token: Zone:Read + DNS:Edit>
+#   export GITHUB_TOKEN=<github PAT with repo admin, to register the Flux deploy key>
 #
 # Optional overrides (defaults shown):
-# network_name      = "zing-lab"
-# kubeconfig_path   = "~/.kube/zing-lab"
-# ccm_chart_version = "1.32.0"
+# network_name           = "zing-lab"
+# kubeconfig_path        = "~/.kube/zing-lab"
+# ccm_chart_version      = "1.32.0"
+# csi_chart_version      = "2.21.2"
+# github_owner           = "zing-rsa"
+# github_repository      = "lab"
+# flux_path              = "gitops"
+# cert_manager_namespace = "cert-manager"
+# external_dns_namespace = "external-dns"
+# location                 = "nbg1"
+# image                    = "ubuntu-24.04"
+# autoscaler_chart_version = "9.57.0"
+# autoscaler_pool_name     = "autoscaled"
+# autoscaler_min           = 1
+# autoscaler_max           = 3
+# autoscaler_instance_type = "cx23"
+# autoscaler_ssh_key       = "zing-lab-ubu-zing-admin"

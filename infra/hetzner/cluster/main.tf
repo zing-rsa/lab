@@ -49,6 +49,14 @@ resource "hcloud_server" "control_plane" {
     project = var.project
     role    = "control-plane"
   }
+
+  # user_data only takes effect at first boot, but changing it forces replacement.
+  # Ignore it so a cloud-init edit never silently destroys a running control-plane node
+  # (which would wreck etcd quorum). Roll cloud-init changes intentionally, one node at a
+  # time, with `terraform apply -replace=hcloud_server.control_plane[N]`.
+  lifecycle {
+    ignore_changes = [user_data]
+  }
 }
 
 resource "hcloud_server" "worker" {
@@ -83,4 +91,10 @@ resource "hcloud_server" "worker" {
 
   # Workers join the API server; bring them up after the control plane exists.
   depends_on = [hcloud_server.control_plane]
+
+  # See control_plane: ignore user_data so a cloud-init edit doesn't recreate a running
+  # node. Roll changes with `terraform apply -replace=hcloud_server.worker[N]`.
+  lifecycle {
+    ignore_changes = [user_data]
+  }
 }

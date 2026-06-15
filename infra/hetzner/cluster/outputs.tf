@@ -14,6 +14,13 @@ output "k3s_version" {
   value = var.k3s_version
 }
 
+# Consumed by the platform stack's cluster-autoscaler (via terraform_remote_state) so
+# autoscaled agents can join with the same token. Sensitive: kept out of plan output.
+output "k3s_token" {
+  value     = random_password.k3s_token.result
+  sensitive = true
+}
+
 output "kubeconfig_hint" {
   description = "How to reach the cluster (no public API endpoint; tunnel via the bastion)."
   value       = <<-EOT
