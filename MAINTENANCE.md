@@ -18,6 +18,8 @@ Monthly
 - Review Hetzner Cloud Firewall rules (home IP still correct?).
 - k3s: check the stable channel (https://update.k3s.io/v1-release/channels) and plan an
   upgrade if behind.
+- hcloud cloud-controller-manager: check for a newer chart release and bump the pin.
+- hcloud CSI driver: check for a newer chart release and bump the pin.
 
 Yearly
 - Base image (Ubuntu LTS) release/EOL review; plan rebuild onto a newer LTS if needed.
@@ -64,6 +66,48 @@ Yearly
   To upgrade existing nodes, either re-run the install script on each node with the new
   `INSTALL_K3S_VERSION`, or adopt the system-upgrade-controller later. Always upgrade
   control-plane nodes one at a time (etcd quorum), servers before agents.
+
+### hcloud cloud-controller-manager (CCM)
+- Current version: chart/app 1.32.0 (pinned `ccm_chart_version` in
+  `infra/hetzner/platform/variables.tf`)
+- Deployed by: `infra/hetzner/platform` (Helm release `hccm` in `kube-system`).
+- Configured: 2026-06-15
+- Check by: 2026-07-15 (monthly)
+- Purpose: clears the `uninitialized` node taint, sets providerIDs/addresses, and
+  (later) provisions the ingress LoadBalancer. Runs with `networking.enabled=false`
+  plus an injected `HCLOUD_NETWORK` env so it reports private-only nodes' private IPs
+  without the route controller (flannel owns pod networking) or a node-CIDR conflict
+  with k3s.
+- Runbook: compare against
+  https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases. Bump
+  `ccm_chart_version`, then re-apply the platform stack (tunnel open):
+  `terraform -chdir=infra/hetzner/platform apply`.
+- Gotcha: the platform stack's kubernetes/helm providers reach the API over the SSH
+  tunnel only. Before any plan/apply: fetch `~/.kube/zing-lab` and open
+  `ssh -J root@<bastion> -L 6443:127.0.0.1:6443 -N root@<cp-0>`.
+
+### hcloud CSI driver
+- Current version: chart/app 2.21.2 (pinned `csi_chart_version` in
+  `infra/hetzner/platform/variables.tf`)
+- Deployed by: `infra/hetzner/platform` (Helm release `hcloud-csi` in `kube-system`).
+- Configured: 2026-06-15
+- Check by: 2026-07-15 (monthly)
+- Purpose: dynamic PersistentVolumes backed by Hetzner Cloud Volumes. Provides the
+  default StorageClass `hcloud-volumes` (reclaimPolicy Delete). Reuses the kube-system
+  `hcloud` secret (token key) created for the CCM.
+- Runbook: compare against https://github.com/hetznercloud/csi-driver/releases. Bump
+  `csi_chart_version`, then re-apply the platform stack (tunnel open):
+  `terraform -chdir=infra/hetzner/platform apply`.
+
+### Terraform kubernetes / helm providers
+- Current versions: kubernetes `~> 2.31`, helm `~> 2.17`
+  (`infra/hetzner/platform/backend.tf`)
+- Configured: 2026-06-15
+- Check by: 2026-07-15 (monthly)
+- Runbook: bump the pins, `terraform init -upgrade`, then `terraform plan` (tunnel
+  open) to confirm no unexpected diffs. Note: helm provider 3.x changes the nested
+  `kubernetes {}` block syntax in `providers.tf` — read its upgrade guide before
+  crossing that major.
 
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)
