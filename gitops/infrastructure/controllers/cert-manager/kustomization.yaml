@@ -1,0 +1,7 @@
+# Namespace is NOT declared here: Terraform (infra/hetzner/platform) owns the
+# cert-manager namespace and pre-creates the cloudflare-api-token secret in it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - helmrepository.yaml
+  - helmrelease.yaml

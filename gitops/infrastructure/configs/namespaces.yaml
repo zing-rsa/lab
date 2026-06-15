@@ -1,0 +1,23 @@
+# SDLC environments (dev > uat > prod) as namespaces in the single cluster. The env
+# label is how the shared Gateway's per-env listeners decide which namespaces may attach
+# HTTPRoutes (allowedRoutes.namespaces.selector).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev
+  labels:
+    env: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: uat
+  labels:
+    env: uat
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prod
+  labels:
+    env: prod

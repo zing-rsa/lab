@@ -22,9 +22,14 @@ Monthly
 - hcloud CSI driver: check for a newer chart release and bump the pin.
 - Flux: check for a new flux2 release and bump the flux provider pin.
 - cluster-autoscaler: check for a newer chart release and bump the pin.
+- Envoy Gateway: check for a newer chart release and bump the HelmRelease pin.
+- cert-manager: check for a newer chart release and bump the HelmRelease pin.
+- external-dns: check for a newer chart release and bump the HelmRelease pin.
 
 Yearly
 - Base image (Ubuntu LTS) release/EOL review; plan rebuild onto a newer LTS if needed.
+- Gateway API CRDs (bundled with the Envoy Gateway chart): review the supported API
+  version when bumping Envoy Gateway.
 - Re-read `desired-hetzner-architecture.md` and reconcile drift.
 
 ## Tracked resources
@@ -164,6 +169,56 @@ Yearly
   open) to confirm no unexpected diffs. Note: helm provider 3.x changes the nested
   `kubernetes {}` block syntax in `providers.tf` — read its upgrade guide before
   crossing that major.
+
+### Envoy Gateway (ingress, Gateway API)
+- Current version: chart/app v1.8.1 (pinned in
+  `gitops/infrastructure/controllers/envoy-gateway/helmrelease.yaml`)
+- Deployed by: Flux (HelmRelease `envoy-gateway` in `envoy-gateway-system`), OCI chart
+  `oci://docker.io/envoyproxy/gateway-helm`.
+- Configured: 2026-06-15
+- Check by: 2026-07-15 (monthly)
+- Purpose: Gateway API implementation. The chart also bundles the upstream Gateway API
+  CRDs. The shared Gateway `main` (`gitops/infrastructure/configs/gateway.yaml`) makes the
+  CCM provision the Hetzner ingress LB and terminates per-env TLS (`*.dev/uat/prod`).
+- Runbook: compare against https://github.com/envoyproxy/gateway/releases. Bump the
+  `version` in the HelmRelease, commit to `main`; Flux reconciles. Re-check the bundled
+  Gateway API CRD version on major bumps.
+- Hetzner LB: the ingress LoadBalancer is the envoy Service Envoy Gateway generates. An
+  `EnvoyProxy` (`hetzner-lb`, referenced from the GatewayClass `parametersRef` in
+  `gitops/infrastructure/configs/gateway.yaml`) annotates that Service for the CCM:
+  `location: nbg1` and `use-private-ip: "true"` (nodes are private-only). If the LB stops
+  provisioning or can't reach targets, check those annotations and the CCM logs.
+
+### cert-manager
+- Current version: chart/app 1.20.2 (pinned in
+  `gitops/infrastructure/controllers/cert-manager/helmrelease.yaml`)
+- Deployed by: Flux (HelmRelease `cert-manager` in the Terraform-owned `cert-manager`
+  namespace), chart repo https://charts.jetstack.io. CRDs installed via `crds.enabled`.
+- Configured: 2026-06-15
+- Check by: 2026-07-15 (monthly)
+- Purpose: issues the per-env wildcard certs (`*.dev/uat/prod.zingdev.xyz`) via DNS-01
+  (Cloudflare). ClusterIssuers `letsencrypt-staging` / `letsencrypt-prod` live in
+  `gitops/infrastructure/configs/cluster-issuers.yaml`.
+- Runbook: compare against https://github.com/cert-manager/cert-manager/releases. Bump the
+  HelmRelease `version`, commit to `main`. Read the release notes before crossing a minor
+  for CRD/API changes.
+- Note: certs currently issue against Let's Encrypt staging. To go live, switch the
+  Certificates' `issuerRef.name` to `letsencrypt-prod` in
+  `gitops/infrastructure/configs/certificates.yaml` and delete the old staging secrets.
+
+### external-dns
+- Current version: chart 1.21.1 / app 0.21.0 (pinned in
+  `gitops/infrastructure/controllers/external-dns/helmrelease.yaml`)
+- Deployed by: Flux (HelmRelease `external-dns` in the Terraform-owned `external-dns`
+  namespace), chart repo https://kubernetes-sigs.github.io/external-dns/.
+- Configured: 2026-06-15
+- Check by: 2026-07-15 (monthly)
+- Purpose: syncs Cloudflare DNS records from Gateway API HTTPRoutes (source
+  `gateway-httproute`) pointing at the Gateway LB. Scoped to `zingdev.xyz`,
+  `txtOwnerId=zing-lab`, `policy=sync`. Reads CF token from the Terraform-created
+  `cloudflare-api-token` secret (key `api-token`).
+- Runbook: compare against https://github.com/kubernetes-sigs/external-dns/releases (Helm
+  chart tag `external-dns-helm-chart-*`). Bump the HelmRelease `version`, commit to `main`.
 
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)

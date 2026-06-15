@@ -76,7 +76,7 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - `infra/hetzner/platform`: Hetzner CCM, CSI, cluster-autoscaler
     - Bootstrap secrets (hcloud token, Cloudflare token)
     - Flux bootstrapped from Terraform - the Terraform -> GitOps handoff
-5. Core k8s via GitOps (`gitops/`)  (next)
+5. Core k8s via GitOps (`gitops/`)  (scaffolded, pending first reconcile)
     - Gateway API ingress (Envoy Gateway)
     - external-dns (Cloudflare)
     - cert-manager (DNS-01 wildcards)

@@ -1,0 +1,38 @@
+# Platform add-ons, split into two Flux Kustomizations so ordering is explicit:
+#   controllers -> configs
+# infra-controllers installs the operators (Envoy Gateway, cert-manager, external-dns)
+# and waits (wait: true) until their HelmReleases are Ready. Only then does infra-configs
+# apply the CRs those operators own (ClusterIssuer, Gateway, Certificate) — otherwise
+# those applies would fail on missing CRDs.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-controllers
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  timeout: 10m
+  path: ./gitops/infrastructure/controllers
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-configs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-controllers
+  interval: 1h
+  retryInterval: 1m
+  timeout: 5m
+  path: ./gitops/infrastructure/configs
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

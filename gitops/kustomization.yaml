@@ -1,0 +1,15 @@
+# Root of the Flux-reconciled tree (the bootstrap GitRepository Kustomization points
+# at ./gitops). This is an EXPLICIT kustomization so Flux does NOT recursively scan
+# and apply every manifest under gitops/ directly. We only surface:
+#   - flux-system          : the bootstrap components (do not edit)
+#   - infrastructure.yaml   : Flux Kustomization CRs for the platform add-ons
+#   - apps.yaml             : Flux Kustomization CR for workloads
+# Those CRs then reconcile their own subpaths with proper dependsOn ordering. Without
+# this file, the root scan would apply the HelmReleases twice (once directly, once via
+# the infra Kustomization) and Flux would report an ownership conflict.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - flux-system
+  - infrastructure.yaml
+  - apps.yaml

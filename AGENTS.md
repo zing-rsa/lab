@@ -7,4 +7,4 @@
     - the current version for a resource is tracked, plus the time is was configured, and the deadline to check for updates, as well as a runbook on how to update
 
 # project specific:
-- assume an environment var exists called LAB_IP which contains the public IP of the bastion server
+- assume an environment var exists called LAB_BSTN_IP which contains the public IP of the bastion server

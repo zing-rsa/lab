@@ -1,0 +1,10 @@
+# Envoy Gateway is published as an OCI Helm chart on Docker Hub.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: envoy-gateway
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 1h
+  url: oci://docker.io/envoyproxy

@@ -1,0 +1,40 @@
+# external-dns watching the Cloudflare zone. Source is Gateway API HTTPRoutes (plus
+# Services), so a record is created per HTTPRoute hostname pointing at the Gateway's
+# LoadBalancer address. The chart auto-grants gateway.networking.k8s.io RBAC because
+# 'gateway-httproute' is in sources.
+#
+# Auth: CF_API_TOKEN is read from the cloudflare-api-token secret that Terraform
+# pre-creates in this namespace (key: api-token). policy=sync lets it delete stale
+# records; txtOwnerId scopes ownership TXT records to this cluster.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: external-dns
+      version: 1.21.1
+      sourceRef:
+        kind: HelmRepository
+        name: external-dns
+        namespace: flux-system
+  values:
+    provider:
+      name: cloudflare
+    sources:
+      - gateway-httproute
+      - service
+    policy: sync
+    registry: txt
+    txtOwnerId: zing-lab
+    domainFilters:
+      - zingdev.xyz
+    env:
+      - name: CF_API_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: cloudflare-api-token
+            key: api-token

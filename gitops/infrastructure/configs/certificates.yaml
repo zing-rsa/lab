@@ -1,0 +1,51 @@
+# One wildcard cert per environment, issued by cert-manager via DNS-01. Secrets are
+# written into envoy-gateway-system so the shared Gateway's listeners can reference them
+# directly. dev/uat are wildcard-only (*.dev, *.uat). prod covers the apex wildcard
+# *.zingdev.xyz AND the bare apex zingdev.xyz (a wildcard does not match the bare apex,
+# so it must be listed explicitly) — this is what lets a site live at zingdev.xyz.
+#
+# issuerRef starts on letsencrypt-staging to validate end-to-end without burning prod rate
+# limits. Once a staging cert issues cleanly, flip issuerRef.name to letsencrypt-prod here
+# (and delete the staging secrets so prod certs are re-issued).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-dev
+  namespace: envoy-gateway-system
+spec:
+  secretName: wildcard-dev-tls
+  issuerRef:
+    name: letsencrypt-staging
+    kind: ClusterIssuer
+  commonName: "*.dev.zingdev.xyz"
+  dnsNames:
+    - "*.dev.zingdev.xyz"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-uat
+  namespace: envoy-gateway-system
+spec:
+  secretName: wildcard-uat-tls
+  issuerRef:
+    name: letsencrypt-staging
+    kind: ClusterIssuer
+  commonName: "*.uat.zingdev.xyz"
+  dnsNames:
+    - "*.uat.zingdev.xyz"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-prod
+  namespace: envoy-gateway-system
+spec:
+  secretName: wildcard-prod-tls
+  issuerRef:
+    name: letsencrypt-staging
+    kind: ClusterIssuer
+  commonName: "*.zingdev.xyz"
+  dnsNames:
+    - "*.zingdev.xyz"
+    - "zingdev.xyz"

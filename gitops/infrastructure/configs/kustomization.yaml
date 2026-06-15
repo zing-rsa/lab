@@ -1,0 +1,9 @@
+# CRs owned by the controllers above. Applied only after infra-controllers is Ready
+# (see gitops/infrastructure.yaml dependsOn), so the CRDs exist.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - cluster-issuers.yaml
+  - gateway.yaml
+  - certificates.yaml

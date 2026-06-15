@@ -1,0 +1,6 @@
+# Envoy Gateway's own namespace (Terraform does not own this one, unlike cert-manager
+# and external-dns, so we create it here).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: envoy-gateway-system

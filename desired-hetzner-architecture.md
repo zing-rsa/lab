@@ -76,7 +76,7 @@ Provider-specific cloud glue that must exist before GitOps. Kept in Terraform (n
 Portable workloads, where the cloud provider is just config (drop-in replaceable).
 - external-dns — talking to Cloudflare.
 - cert-manager — DNS-01 **wildcard** certs, **hierarchical** naming
-  (`<svc>.<env>.zingdev.xyz` → one wildcard per env: `*.dev`, `*.uat`, `*.prod`).
+  (`<svc>.<env>.zingdev.xyz` → one wildcard per env: `*.dev`, `*.uat`, `*.zingdev.xyz`).
 - Gateway API ingress (Envoy Gateway).
 - CloudNativePG — in-cluster Postgres (HA, automated backups/PITR to
   object storage). Most portable + most learning vs. RDS.
