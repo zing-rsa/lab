@@ -4,9 +4,8 @@
 # *.zingdev.xyz AND the bare apex zingdev.xyz (a wildcard does not match the bare apex,
 # so it must be listed explicitly) — this is what lets a site live at zingdev.xyz.
 #
-# issuerRef starts on letsencrypt-staging to validate end-to-end without burning prod rate
-# limits. Once a staging cert issues cleanly, flip issuerRef.name to letsencrypt-prod here
-# (and delete the staging secrets so prod certs are re-issued).
+# Issuing against letsencrypt-prod (validated first on staging). To roll back to staging,
+# switch issuerRef.name and delete the secrets so they re-issue.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -15,7 +14,7 @@ metadata:
 spec:
   secretName: wildcard-dev-tls
   issuerRef:
-    name: letsencrypt-staging
+    name: letsencrypt-prod
     kind: ClusterIssuer
   commonName: "*.dev.zingdev.xyz"
   dnsNames:
@@ -29,7 +28,7 @@ metadata:
 spec:
   secretName: wildcard-uat-tls
   issuerRef:
-    name: letsencrypt-staging
+    name: letsencrypt-prod
     kind: ClusterIssuer
   commonName: "*.uat.zingdev.xyz"
   dnsNames:
@@ -43,7 +42,7 @@ metadata:
 spec:
   secretName: wildcard-prod-tls
   issuerRef:
-    name: letsencrypt-staging
+    name: letsencrypt-prod
     kind: ClusterIssuer
   commonName: "*.zingdev.xyz"
   dnsNames:

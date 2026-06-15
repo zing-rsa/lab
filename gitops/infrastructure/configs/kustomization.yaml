@@ -7,3 +7,4 @@ resources:
   - cluster-issuers.yaml
   - gateway.yaml
   - certificates.yaml
+  - http-redirect.yaml
