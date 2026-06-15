@@ -1,0 +1,40 @@
+#cloud-config
+# k3s worker (agent) node. Joins the control plane via the first server's private IP.
+# kubelet runs cloud-provider=external to match the servers (hcloud CCM owns the node).
+# Private-only node: Hetzner gives no default route or DNS, so we set both explicitly
+# (default via the network gateway 10.0.0.1 -> bastion NAT; public resolvers).
+write_files:
+  - path: /etc/netplan/60-private.yaml
+    permissions: "0600"
+    content: |
+      network:
+        version: 2
+        ethernets:
+          enp7s0:
+            dhcp4: true
+            dhcp4-overrides:
+              use-dns: false
+            routes:
+              - to: default
+                via: 10.0.0.1
+                on-link: true
+            nameservers:
+              addresses: [1.1.1.1, 8.8.8.8]
+  - path: /opt/k3s-install.sh
+    permissions: "0700"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      # wait for the control-plane API before joining
+      until bash -c 'echo > /dev/tcp/${first_cp_ip}/6443' 2>/dev/null; do
+        echo "waiting for ${first_cp_ip}:6443..."; sleep 5
+      done
+      curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - agent \
+        --server "https://${first_cp_ip}:6443" \
+        --token "${token}" \
+        --node-ip "${node_ip}" \
+        --kubelet-arg cloud-provider=external
+
+runcmd:
+  - netplan apply
+  - bash /opt/k3s-install.sh

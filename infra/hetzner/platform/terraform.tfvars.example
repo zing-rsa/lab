@@ -1,0 +1,7 @@
+# Supply the token via the environment, not a file:
+#   export TF_VAR_hcloud_token=<your-hcloud-api-token>
+#
+# Optional overrides (defaults shown):
+# network_name      = "zing-lab"
+# kubeconfig_path   = "~/.kube/zing-lab"
+# ccm_chart_version = "1.32.0"

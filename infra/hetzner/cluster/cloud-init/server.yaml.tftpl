@@ -1,0 +1,55 @@
+#cloud-config
+# k3s control-plane node.
+#  - cp-0 (is_init) runs `--cluster-init` to start the embedded-etcd cluster.
+#  - cp-1/2 wait for cp-0's API, then join as additional servers (etcd quorum).
+#  - Cloud controller is disabled and kubelet runs cloud-provider=external so the
+#    hcloud CCM (next step) owns providerIDs / LBs. Nodes stay tainted until then.
+#  - Private-only node: the single IP-bearing NIC is the private one, so flannel +
+#    --node-ip bind to the private network automatically (no --flannel-iface needed).
+#  - Hetzner does NOT give private-only nodes a default route or DNS, so we set both
+#    explicitly: default via the network gateway 10.0.0.1 (the Hetzner vSwitch, which
+#    forwards to the bastion per the 0.0.0.0/0 network route), and public resolvers.
+#    Without this, cloud-init's k3s install can't reach get.k3s.io.
+write_files:
+  - path: /etc/netplan/60-private.yaml
+    permissions: "0600"
+    content: |
+      network:
+        version: 2
+        ethernets:
+          enp7s0:
+            dhcp4: true
+            dhcp4-overrides:
+              use-dns: false
+            routes:
+              - to: default
+                via: 10.0.0.1
+                on-link: true
+            nameservers:
+              addresses: [1.1.1.1, 8.8.8.8]
+  - path: /opt/k3s-install.sh
+    permissions: "0700"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+%{ if !is_init }
+      # wait for the cluster-init server's API before joining
+      until bash -c 'echo > /dev/tcp/${first_cp_ip}/6443' 2>/dev/null; do
+        echo "waiting for ${first_cp_ip}:6443..."; sleep 5
+      done
+%{ endif }
+      curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - server \
+        ${is_init ? "--cluster-init" : "--server https://${first_cp_ip}:6443"} \
+        --token "${token}" \
+        --node-ip "${node_ip}" \
+        --advertise-address "${node_ip}" \
+        --disable traefik \
+        --disable servicelb \
+        --disable-cloud-controller \
+        --kubelet-arg cloud-provider=external \
+        --tls-san "${first_cp_ip}" \
+        --tls-san 127.0.0.1
+
+runcmd:
+  - netplan apply
+  - bash /opt/k3s-install.sh
