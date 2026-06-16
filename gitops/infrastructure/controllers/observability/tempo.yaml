@@ -1,0 +1,48 @@
+# Tempo in monolithic (single-binary) mode with local filesystem storage on a PVC — the
+# traces backend. Only the OTLP receivers are enabled (Alloy forwards traces here over OTLP
+# gRPC). Grafana queries it via the Tempo datasource wired in kube-prometheus-stack.yaml. The
+# metrics-generator stays off (it needs a Prometheus remote-write target; wire later).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tempo
+  namespace: observability
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: tempo
+      version: 1.24.4
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: flux-system
+  values:
+    tempo:
+      storage:
+        trace:
+          backend: local
+          local:
+            path: /var/tempo/traces
+          wal:
+            path: /var/tempo/wal
+      retention: 168h
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: "0.0.0.0:4317"
+            http:
+              endpoint: "0.0.0.0:4318"
+      metricsGenerator:
+        enabled: false
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+    persistence:
+      enabled: true
+      size: 10Gi

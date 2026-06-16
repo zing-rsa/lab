@@ -16,9 +16,9 @@ Cloudflare token secret and the Hetzner LB, both supplied from outside this tree
   (dependsOn + wait), pointing at the dirs under `infrastructure/`.
 - `apps.yaml` - the `apps` Flux Kustomization (dependsOn infra-configs), pointing at `apps/`.
 - `infrastructure/controllers/` - operators as HelmReleases: Envoy Gateway, cert-manager,
-  external-dns, and `observability/` (kube-prometheus-stack; Loki/Tempo/Alloy to follow). The
-  observability dir also declares its own `observability` namespace so it exists before its
-  HelmReleases.
+  external-dns, and `observability/` (kube-prometheus-stack for metrics/alerting/Grafana, plus
+  Loki for logs, Tempo for traces and Alloy as the DaemonSet collector). The observability dir
+  also declares its own `observability` namespace so it exists before its HelmReleases.
 - `infrastructure/configs/` - the CRs those operators own: env namespaces, Let's Encrypt
   ClusterIssuers, the shared Gateway, the per-env wildcard Certificates, and the Grafana
   HTTPRoute (`observability.yaml`).

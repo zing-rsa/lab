@@ -76,10 +76,10 @@ spec:
         - operator: Exists
 
     grafana:
-      # Stateless: no PVC. Datasources/dashboards are provisioned as code (the Prometheus
-      # datasource is wired by the chart; Loki/Tempo are added in the next phase). The admin
-      # password is chart-generated into the secret kube-prometheus-stack-grafana — retrieve
-      # it with kubectl. This is a Vault candidate once Vault lands.
+      # Stateless: no PVC. Datasources/dashboards are provisioned as code — the Prometheus
+      # datasource is wired by the chart; Loki and Tempo are added via additionalDataSources
+      # below. The admin password is chart-generated into the secret
+      # kube-prometheus-stack-grafana — retrieve it with kubectl. Vault candidate once Vault lands.
       persistence:
         enabled: false
       # 256Mi was too tight: this pod is Grafana PLUS the kps dashboard/datasource sidecars,
@@ -104,3 +104,19 @@ spec:
       grafana.ini:
         server:
           root_url: https://grafana.infra.zingdev.xyz
+      # Loki (logs) and Tempo (traces) datasources. Prometheus is wired automatically by the
+      # chart. tracesToLogsV2 links a trace span in Tempo to its logs in Loki.
+      additionalDataSources:
+        - name: Loki
+          type: loki
+          uid: loki
+          access: proxy
+          url: http://loki.observability.svc.cluster.local:3100
+        - name: Tempo
+          type: tempo
+          uid: tempo
+          access: proxy
+          url: http://tempo.observability.svc.cluster.local:3200
+          jsonData:
+            tracesToLogsV2:
+              datasourceUid: loki

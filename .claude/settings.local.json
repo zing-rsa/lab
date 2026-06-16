@@ -3,7 +3,8 @@
     "allow": [
       "WebFetch(domain:github.com)",
       "WebFetch(domain:raw.githubusercontent.com)",
-      "WebFetch(domain:artifacthub.io)"
+      "WebFetch(domain:artifacthub.io)",
+      "WebFetch(domain:grafana.com)"
     ]
   }
 }

@@ -27,6 +27,8 @@ Monthly
 - external-dns: check for a newer chart release and bump the HelmRelease pin.
 - kube-prometheus-stack: check for a newer chart release and bump the HelmRelease pin (read
   release notes for CRD/values changes before crossing a major).
+- Loki / Tempo / Alloy: check for newer chart releases and bump the HelmRelease pins (read
+  release notes for values-schema changes before crossing a major — Loki especially).
 
 Yearly
 - Base image (Ubuntu LTS) release/EOL review; plan rebuild onto a newer LTS if needed.
@@ -246,6 +248,52 @@ Yearly
   Bump the HelmRelease `version`, commit to `main`; Flux reconciles. Read release notes for CRD
   and values-schema changes before crossing a major (CRDs are managed by the release via
   install/upgrade `crds: CreateReplace`).
+
+### Loki (observability: logs)
+- Current version: chart 7.0.0 (pinned in
+  `gitops/infrastructure/controllers/observability/loki.yaml`)
+- Deployed by: Flux (HelmRelease `loki` in `observability`), chart repo
+  https://grafana.github.io/helm-charts.
+- Configured: 2026-06-16
+- Check by: 2026-07-16 (monthly)
+- Purpose: single-binary logs backend — `deploymentMode: SingleBinary`, 1 replica, filesystem
+  storage on a 10Gi PVC (default StorageClass), 7-day compactor-enforced retention,
+  `auth_enabled: false` (single tenant). Alloy pushes to it; Grafana reads via the Loki
+  datasource. The chart's memcached caches (chunksCache/resultsCache), nginx gateway and
+  canary are disabled — they default ON and are sized for HA, not a lab.
+- Runbook: compare against https://github.com/grafana/loki/releases (Helm chart tag
+  `helm-loki-*`). Bump the HelmRelease `version`, commit to `main`. Loki chart majors change
+  the values schema — read release notes and re-check the SingleBinary keys before crossing one.
+
+### Tempo (observability: traces)
+- Current version: chart 1.24.4 (pinned in
+  `gitops/infrastructure/controllers/observability/tempo.yaml`)
+- Deployed by: Flux (HelmRelease `tempo` in `observability`), chart repo
+  https://grafana.github.io/helm-charts.
+- Configured: 2026-06-16
+- Check by: 2026-07-16 (monthly)
+- Purpose: monolithic traces backend — local filesystem storage on a 10Gi PVC, 7-day
+  retention, OTLP gRPC/HTTP receivers only. Alloy forwards traces over OTLP gRPC (port 4317);
+  Grafana reads via the Tempo datasource (port 3200). The metrics-generator is off (needs a
+  Prometheus remote-write target — wire later).
+- Runbook: compare against https://github.com/grafana/helm-charts/releases (tag `tempo-*`).
+  Bump the HelmRelease `version`, commit to `main`.
+
+### Alloy (observability: collector)
+- Current version: chart 1.10.0 (pinned in
+  `gitops/infrastructure/controllers/observability/alloy.yaml`)
+- Deployed by: Flux (HelmRelease `alloy` in `observability`), chart repo
+  https://grafana.github.io/helm-charts.
+- Configured: 2026-06-16
+- Check by: 2026-07-16 (monthly)
+- Purpose: DaemonSet collector. Tails pod logs from `/var/log/pods` (host mount) and pushes to
+  Loki; receives OTLP traces (4317/4318) and forwards to Tempo. Tolerates the control-plane
+  taint so CP-node logs are captured. Config is the inline Alloy file in
+  `alloy.configMap.content`.
+- Runbook: compare against https://github.com/grafana/alloy/releases (Helm chart tag
+  `alloy-*`). Bump the HelmRelease `version`, commit to `main`. If the log path or labels
+  change, the relabel rule building `__path__` is the place to look. The Alloy config syntax
+  can change across majors — re-check the components on a major bump.
 
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)
