@@ -1,7 +1,13 @@
-# One shared Gateway fronting all three environments on the single Hetzner ingress LB.
-# Creating this Gateway makes Envoy Gateway provision an envoy LoadBalancer Service, which
-# the Hetzner CCM turns into the cloud LB (80/443). external-dns then points HTTPRoute
-# hostnames at the Gateway's published address.
+# One shared Gateway fronting all three environments on the single ingress LB. Creating this
+# Gateway makes Envoy Gateway provision an envoy LoadBalancer Service; the cloud provider's
+# CCM turns that into a real LB (80/443). external-dns then points HTTPRoute hostnames at the
+# Gateway's published address.
+#
+# Provider-neutral by design: the LB carries no provider-specific annotations here. Hetzner
+# LB defaults (location, use-private-ip) are set cluster-wide on the CCM in Terraform
+# (infra/hetzner/cluster/ccm.tf), so this tree stays portable — a provider move needs no
+# change to the ingress config below. Per-Service annotations would override the CCM defaults
+# if a one-off ever needed it.
 #
 # Per-env HTTPS listeners terminate TLS with the matching wildcard cert (the secrets live
 # here, in envoy-gateway-system, written by the Certificates in certificates.yaml — same
@@ -14,31 +20,6 @@ metadata:
   name: envoy
 spec:
   controllerName: gateway.envoyproxy.io/gatewayclass-controller
-  # Attach Hetzner-specific config to the LoadBalancer Service Envoy Gateway generates.
-  parametersRef:
-    group: gateway.envoyproxy.io
-    kind: EnvoyProxy
-    name: hetzner-lb
-    namespace: envoy-gateway-system
----
-# Customises the envoy LoadBalancer Service so the Hetzner CCM provisions it correctly.
-# Two annotations are mandatory for this cluster:
-#   - location: nbg1            -> CCM errors without a location (or network-zone)
-#   - use-private-ip: "true"    -> nodes are private-only (no public IP); the LB must reach
-#                                  its targets over the private network
-apiVersion: gateway.envoyproxy.io/v1alpha1
-kind: EnvoyProxy
-metadata:
-  name: hetzner-lb
-  namespace: envoy-gateway-system
-spec:
-  provider:
-    type: Kubernetes
-    kubernetes:
-      envoyService:
-        annotations:
-          load-balancer.hetzner.cloud/location: nbg1
-          load-balancer.hetzner.cloud/use-private-ip: "true"
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway

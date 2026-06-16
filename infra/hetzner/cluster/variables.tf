@@ -65,7 +65,7 @@ variable "external_dns_namespace" {
 }
 
 variable "location" {
-  description = "Hetzner location for autoscaled nodes (the node group 'region'). Match the cluster stack."
+  description = "Hetzner location (nbg1) for autoscaled nodes (the node group 'region') and the default ingress LB location (HCLOUD_LOAD_BALANCERS_LOCATION on the CCM). Match the compute stack."
   type        = string
   default     = "nbg1"
 }

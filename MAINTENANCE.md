@@ -183,11 +183,13 @@ Yearly
 - Runbook: compare against https://github.com/envoyproxy/gateway/releases. Bump the
   `version` in the HelmRelease, commit to `main`; Flux reconciles. Re-check the bundled
   Gateway API CRD version on major bumps.
-- Hetzner LB: the ingress LoadBalancer is the envoy Service Envoy Gateway generates. An
-  `EnvoyProxy` (`hetzner-lb`, referenced from the GatewayClass `parametersRef` in
-  `gitops/infrastructure/configs/gateway.yaml`) annotates that Service for the CCM:
-  `location: nbg1` and `use-private-ip: "true"` (nodes are private-only). If the LB stops
-  provisioning or can't reach targets, check those annotations and the CCM logs.
+- Hetzner LB: the ingress LoadBalancer is the envoy Service Envoy Gateway generates. It
+  carries NO provider-specific annotations — the CCM applies its cluster-wide defaults
+  `HCLOUD_LOAD_BALANCERS_LOCATION` (nbg1) and `HCLOUD_LOAD_BALANCERS_USE_PRIVATE_IP` (true,
+  nodes are private-only), set in `infra/hetzner/cluster/ccm.tf`. This keeps the gitops tree
+  provider-neutral. If the LB stops provisioning or can't reach targets, check those CCM env
+  values and the CCM logs. A per-Service annotation on the envoy Service overrides the
+  defaults if a one-off is ever needed.
 
 ### cert-manager
 - Current version: chart/app 1.20.2 (pinned in
