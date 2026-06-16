@@ -82,12 +82,25 @@ spec:
       # it with kubectl. This is a Vault candidate once Vault lands.
       persistence:
         enabled: false
+      # 256Mi was too tight: this pod is Grafana PLUS the kps dashboard/datasource sidecars,
+      # and the chart ships a lot of bundled dashboards to load. Bumped with headroom.
       resources:
         requests:
           cpu: 50m
-          memory: 128Mi
-        limits:
           memory: 256Mi
+        limits:
+          memory: 512Mi
+      # Explicit limits on the dashboard/datasource sidecars so the whole pod is bounded and
+      # k9s's %MEM/L (pod usage / sum of container limits) reflects reality instead of dividing
+      # by the grafana container alone. 128Mi gives the dashboard sidecar room for the large
+      # bundled kps dashboard set; raise if a sidecar starts OOMKilling.
+      sidecar:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            memory: 128Mi
       grafana.ini:
         server:
           root_url: https://grafana.infra.zingdev.xyz
