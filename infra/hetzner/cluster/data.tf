@@ -1,11 +1,12 @@
-# Private network created in the network step (infra/hetzner/network).
-data "hcloud_network" "main" {
-  name = var.project
-}
-
-# SSH keys registered in the network step; installed on nodes for debug access
-# (reached via `ssh -J root@<bastion> root@<node-private-ip>`).
-data "hcloud_ssh_key" "admin" {
-  for_each = toset(var.ssh_key_names)
-  name     = each.value
+# Reads the compute stack's state for values the autoscaler must bake into new nodes:
+# the k3s join token, the join endpoint (first control-plane IP), and the k3s version.
+# This is the deliberate cross-stack edge: this stack depends on compute (not the reverse).
+data "terraform_remote_state" "compute" {
+  backend = "s3"
+  # Read-only: no lock config needed (reading state does not take a lock).
+  config = {
+    bucket = "zing-lab-tf-state"
+    key    = "hetzner/compute.tfstate"
+    region = "eu-west-1"
+  }
 }

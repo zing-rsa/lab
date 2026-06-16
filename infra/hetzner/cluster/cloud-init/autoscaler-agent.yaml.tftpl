@@ -1,6 +1,6 @@
 #cloud-config
 # k3s worker (agent) for autoscaler-created nodes. Identical to the static agent
-# (infra/hetzner/cluster/cloud-init/agent.yaml.tftpl) EXCEPT it does NOT set a static
+# (infra/hetzner/compute/cloud-init/agent.yaml.tftpl) EXCEPT it does NOT set a static
 # --node-ip: autoscaled nodes get a DHCP-assigned private IP, so k3s auto-detects it
 # from the default-route interface (enp7s0, the private NIC). Same netplan: default
 # route via the network gateway 10.0.0.1 (-> bastion NAT) and explicit DNS, because

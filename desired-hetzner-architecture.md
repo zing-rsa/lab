@@ -62,7 +62,7 @@ deterministic and reproducible:
   resolvers (1.1.1.1 / 8.8.8.8). Without these, the in-node k3s install can't
   reach `get.k3s.io`.
 
-## platform (Terraform, `infra/hetzner/platform`)
+## cluster (Terraform, `infra/hetzner/cluster`)
 Provider-specific cloud glue that must exist before GitOps. Kept in Terraform (not
 `gitops/`) so the gitops tree stays portable.
 - hcloud cloud-controller-manager (CCM) — provisions the ingress LB, wires node

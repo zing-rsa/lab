@@ -1,7 +1,7 @@
 # gitops
 
 The portable workload tree, reconciled by Flux from `main`. Terraform bootstrapped Flux
-(`infra/hetzner/platform`); from here on, changes are made by committing to this tree.
+(`infra/hetzner/cluster`); from here on, changes are made by committing to this tree.
 
 Nothing in here is provider-locked: the cloud provider only shows up as config (the
 Cloudflare token secret and the Hetzner LB, both supplied from outside this tree).
@@ -36,7 +36,15 @@ CRDs are installed by the controllers.
   Encrypt staging; flip the Certificates' issuerRef to `letsencrypt-prod` once validated.
 - external-dns watches HTTPRoutes and creates Cloudflare records pointing at the Gateway.
 
+# Storage (stateful workloads)
+
+Apps that need persistent storage (CloudNativePG, Vault, observability) must NOT pin a
+provider-specific StorageClass. Leave `storageClassName` unset so the PVC binds the cluster
+default (currently `hcloud-volumes`, from the CSI driver Terraform installs). This keeps the
+tree portable: on another provider its own CSI driver supplies the default and nothing here
+changes. Hardcoding `hcloud-volumes` would re-introduce provider coupling into the gitops tree.
+
 # Two things Terraform owns (do not redeclare here)
 
 - The `cert-manager` and `external-dns` namespaces, and the `cloudflare-api-token` secret in
-  each. Created by `infra/hetzner/platform`; redeclaring them causes field-manager conflicts.
+  each. Created by `infra/hetzner/cluster`; redeclaring them causes field-manager conflicts.

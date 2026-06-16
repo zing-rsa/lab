@@ -1,7 +1,7 @@
-# cluster-autoscaler (official hcloud provider). Lives in the platform stack rather than
+# cluster-autoscaler (official hcloud provider). Lives in this stack rather than
 # gitops/ because it is provider-specific cloud glue (like CCM/CSI) and is tightly coupled
 # to the cluster: it creates real Hetzner servers that must join k3s, so it needs the join
-# token + endpoint (from the cluster stack's state) and a cloud-init for new nodes.
+# token + endpoint (from the compute stack's state) and a cloud-init for new nodes.
 #
 # New nodes are private-only (HCLOUD_PUBLIC_IPV4/6=false), attached to the cluster network
 # (HCLOUD_NETWORK) so they get egress via the existing 0.0.0.0/0 -> bastion route, and join
@@ -39,9 +39,9 @@ resource "helm_release" "cluster_autoscaler" {
       HCLOUD_PUBLIC_IPV4 = "false"
       HCLOUD_PUBLIC_IPV6 = "false"
       HCLOUD_CLOUD_INIT = base64encode(templatefile("${path.module}/cloud-init/autoscaler-agent.yaml.tftpl", {
-        k3s_version = data.terraform_remote_state.cluster.outputs.k3s_version
-        token       = data.terraform_remote_state.cluster.outputs.k3s_token
-        first_cp_ip = data.terraform_remote_state.cluster.outputs.first_server_ip
+        k3s_version = data.terraform_remote_state.compute.outputs.k3s_version
+        token       = data.terraform_remote_state.compute.outputs.k3s_token
+        first_cp_ip = data.terraform_remote_state.compute.outputs.first_server_ip
       }))
     }
   })]
