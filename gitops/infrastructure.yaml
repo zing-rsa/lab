@@ -12,7 +12,9 @@ metadata:
 spec:
   interval: 1h
   retryInterval: 1m
-  timeout: 10m
+  # 20m (not 10m): kube-prometheus-stack's first install pulls large CRDs and several
+  # workloads, and wait:true blocks until all controller HelmReleases report Ready.
+  timeout: 20m
   path: ./gitops/infrastructure/controllers
   prune: true
   wait: true

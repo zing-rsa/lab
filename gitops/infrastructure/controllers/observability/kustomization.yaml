@@ -1,0 +1,9 @@
+# Observability controllers. Namespace first (so the HelmRelease's target namespace exists),
+# then the Helm repos and the kube-prometheus-stack release. Loki/Tempo/Alloy releases
+# (logs/traces) are added here in the next phase.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - helmrepositories.yaml
+  - kube-prometheus-stack.yaml

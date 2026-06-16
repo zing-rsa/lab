@@ -1,0 +1,20 @@
+# Grafana ingress on the infra env: grafana.infra.zingdev.xyz via the infra-https listener
+# (TLS terminated by the *.infra.zingdev.xyz wildcard). The route lives in the observability
+# namespace alongside the Grafana Service, so no ReferenceGrant is needed; parentRef points
+# back to the shared Gateway. external-dns creates the Cloudflare record from this route.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grafana
+  namespace: observability
+spec:
+  parentRefs:
+    - name: main
+      namespace: envoy-gateway-system
+      sectionName: infra-https
+  hostnames:
+    - grafana.infra.zingdev.xyz
+  rules:
+    - backendRefs:
+        - name: kube-prometheus-stack-grafana
+          port: 80

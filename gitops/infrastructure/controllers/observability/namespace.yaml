@@ -1,0 +1,9 @@
+# Observability stack namespace. Declared here in the controllers layer (NOT in
+# configs/namespaces.yaml) so it exists before the HelmReleases that target it. The env=infra
+# label gates which shared-Gateway listener its HTTPRoutes may attach to (infra-https).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    env: infra

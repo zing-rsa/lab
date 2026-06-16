@@ -16,9 +16,12 @@ Cloudflare token secret and the Hetzner LB, both supplied from outside this tree
   (dependsOn + wait), pointing at the dirs under `infrastructure/`.
 - `apps.yaml` - the `apps` Flux Kustomization (dependsOn infra-configs), pointing at `apps/`.
 - `infrastructure/controllers/` - operators as HelmReleases: Envoy Gateway, cert-manager,
-  external-dns.
+  external-dns, and `observability/` (kube-prometheus-stack; Loki/Tempo/Alloy to follow). The
+  observability dir also declares its own `observability` namespace so it exists before its
+  HelmReleases.
 - `infrastructure/configs/` - the CRs those operators own: env namespaces, Let's Encrypt
-  ClusterIssuers, the shared Gateway, and the per-env wildcard Certificates.
+  ClusterIssuers, the shared Gateway, the per-env wildcard Certificates, and the Grafana
+  HTTPRoute (`observability.yaml`).
 - `apps/` - workloads (empty for now).
 
 # Reconcile order
@@ -32,6 +35,9 @@ CRDs are installed by the controllers.
 - One shared Gateway (`main` in envoy-gateway-system) on the single Hetzner ingress LB.
 - Per-env HTTPS listeners: `*.dev`, `*.uat`, `*.prod` under `zingdev.xyz`. Each terminates
   TLS with a wildcard cert and only accepts HTTPRoutes from namespaces labelled `env=<env>`.
+- Plus an `infra` env (`*.infra.zingdev.xyz`, `env=infra`) for platform tooling — currently
+  Grafana at `grafana.infra.zingdev.xyz`. Same pattern as the SDLC envs, kept separate so
+  observability isn't conflated with the prod app environment.
 - cert-manager issues the wildcard certs via DNS-01 (Cloudflare). Issuers start on Let's
   Encrypt staging; flip the Certificates' issuerRef to `letsencrypt-prod` once validated.
 - external-dns watches HTTPRoutes and creates Cloudflare records pointing at the Gateway.

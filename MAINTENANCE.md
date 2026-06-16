@@ -25,6 +25,8 @@ Monthly
 - Envoy Gateway: check for a newer chart release and bump the HelmRelease pin.
 - cert-manager: check for a newer chart release and bump the HelmRelease pin.
 - external-dns: check for a newer chart release and bump the HelmRelease pin.
+- kube-prometheus-stack: check for a newer chart release and bump the HelmRelease pin (read
+  release notes for CRD/values changes before crossing a major).
 
 Yearly
 - Base image (Ubuntu LTS) release/EOL review; plan rebuild onto a newer LTS if needed.
@@ -221,6 +223,29 @@ Yearly
   `cloudflare-api-token` secret (key `api-token`).
 - Runbook: compare against https://github.com/kubernetes-sigs/external-dns/releases (Helm
   chart tag `external-dns-helm-chart-*`). Bump the HelmRelease `version`, commit to `main`.
+
+### kube-prometheus-stack (observability: metrics, alerting, Grafana)
+- Current version: chart 86.2.3 (pinned in
+  `gitops/infrastructure/controllers/observability/kube-prometheus-stack.yaml`)
+- Deployed by: Flux (HelmRelease `kube-prometheus-stack` in the `observability` namespace),
+  chart repo https://prometheus-community.github.io/helm-charts.
+- Configured: 2026-06-16
+- Check by: 2026-07-16 (monthly)
+- Purpose: single-binary metrics core — Prometheus (1 replica, 15d retention on a 20Gi PVC
+  off the default StorageClass), Alertmanager, Grafana (stateless), node-exporter,
+  kube-state-metrics and the Prometheus Operator. Grafana is served at
+  `grafana.infra.zingdev.xyz` via the `infra-https` Gateway listener.
+- Grafana admin: password is chart-generated into the secret `kube-prometheus-stack-grafana`
+  in `observability`. Retrieve: `kubectl -n observability get secret kube-prometheus-stack-grafana
+  -o jsonpath='{.data.admin-password}' | base64 -d`. Vault candidate once Vault lands.
+- k3s note: the `kubeControllerManager`/`kubeScheduler`/`kubeProxy`/`kubeEtcd` scrape jobs are
+  disabled — k3s does not expose those component metrics endpoints, so leaving them on creates
+  permanently-down targets. Re-evaluate if a future k3s exposes them.
+- Runbook: compare against
+  https://github.com/prometheus-community/helm-charts/releases (tag `kube-prometheus-stack-*`).
+  Bump the HelmRelease `version`, commit to `main`; Flux reconciles. Read release notes for CRD
+  and values-schema changes before crossing a major (CRDs are managed by the release via
+  install/upgrade `crds: CreateReplace`).
 
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)

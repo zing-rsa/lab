@@ -48,3 +48,19 @@ spec:
   dnsNames:
     - "*.zingdev.xyz"
     - "zingdev.xyz"
+---
+# infra env: platform/observability tooling (Grafana, and future prometheus/alertmanager UIs)
+# served under *.infra.zingdev.xyz. Wildcard only — no apex here.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-infra
+  namespace: envoy-gateway-system
+spec:
+  secretName: wildcard-infra-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  commonName: "*.infra.zingdev.xyz"
+  dnsNames:
+    - "*.infra.zingdev.xyz"

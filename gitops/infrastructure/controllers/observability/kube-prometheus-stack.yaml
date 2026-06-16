@@ -1,0 +1,93 @@
+# kube-prometheus-stack: Prometheus (1 replica, local TSDB on a PVC), Alertmanager, Grafana,
+# node-exporter, kube-state-metrics and the Prometheus Operator. This is the single-binary
+# metrics + alerting + dashboards core. Prometheus stands in for Mimir at lab scale (one pod,
+# local TSDB); remote_write -> Mimir is a clean later upgrade if retention/scale demand it.
+#
+# Deployed into the observability namespace (created in this controllers layer so it exists
+# first). Grafana is reached at grafana.infra.zingdev.xyz via the infra-https Gateway listener
+# (see ../../configs/gateway.yaml + ../../configs/observability.yaml).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: observability
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: 86.2.3
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # k3s folds the control-plane components into a single process and does not expose the
+    # individual scheduler/controller-manager/proxy/etcd metrics endpoints. Disable those
+    # scrape jobs so they don't sit as permanently-down targets firing noisy alerts.
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+
+    prometheus:
+      prometheusSpec:
+        replicas: 1
+        retention: 15d
+        resources:
+          requests:
+            cpu: 200m
+            memory: 1Gi
+          limits:
+            memory: 1500Mi
+        # No storageClassName -> binds the cluster default (hcloud-volumes), per the gitops
+        # storage convention (keeps the tree portable).
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 20Gi
+
+    alertmanager:
+      alertmanagerSpec:
+        replicas: 1
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+
+    # Tolerate the control-plane taint so node metrics are collected from the tainted CP nodes
+    # too; otherwise only the worker/autoscaled nodes would be scraped.
+    prometheus-node-exporter:
+      tolerations:
+        - operator: Exists
+
+    grafana:
+      # Stateless: no PVC. Datasources/dashboards are provisioned as code (the Prometheus
+      # datasource is wired by the chart; Loki/Tempo are added in the next phase). The admin
+      # password is chart-generated into the secret kube-prometheus-stack-grafana — retrieve
+      # it with kubectl. This is a Vault candidate once Vault lands.
+      persistence:
+        enabled: false
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+      grafana.ini:
+        server:
+          root_url: https://grafana.infra.zingdev.xyz

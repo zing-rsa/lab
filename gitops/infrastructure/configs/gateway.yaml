@@ -95,3 +95,21 @@ spec:
           selector:
             matchLabels:
               env: prod
+    # infra env: platform/observability tooling (Grafana at grafana.infra.zingdev.xyz).
+    # Distinct subdomain + wildcard cert, mirroring dev/uat; only the env=infra namespace
+    # (observability) may attach routes here.
+    - name: infra-https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.infra.zingdev.xyz"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: wildcard-infra-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              env: infra
