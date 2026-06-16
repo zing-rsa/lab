@@ -62,6 +62,10 @@ spec:
       enabled: false
     lokiCanary:
       enabled: false
+    # The chart's helm-test pings the canary, so it must be disabled too — otherwise
+    # validate.yaml fails the install ("Helm test requires the Loki Canary to be enabled").
+    test:
+      enabled: false
     # SimpleScalable/Distributed targets explicitly zeroed (SingleBinary ignores them, but be
     # explicit so a stray default replica can't schedule):
     read:
