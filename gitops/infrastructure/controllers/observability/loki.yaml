@@ -11,6 +11,15 @@ metadata:
 spec:
   interval: 1h
   timeout: 10m
+  # Auto-remediate a failed install/upgrade (uninstall + retry) instead of parking in a failed
+  # state forever — which, under the infra-controllers wait:true, would hang the whole
+  # Kustomization until timeout.
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
   chart:
     spec:
       chart: loki
