@@ -51,6 +51,9 @@ spec:
         delete_request_store: filesystem
       limits_config:
         retention_period: 168h
+        # Enables the /index/volume endpoint that Grafana Logs Drilldown needs for its
+        # "log volume by label" view (off by default in this Loki version).
+        volume_enabled: true
     singleBinary:
       replicas: 1
       persistence:
