@@ -9,3 +9,4 @@ resources:
   - certificates.yaml
   - http-redirect.yaml
   - observability.yaml
+  - postgres

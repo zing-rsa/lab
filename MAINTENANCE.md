@@ -29,6 +29,10 @@ Monthly
   release notes for CRD/values changes before crossing a major).
 - Loki / Tempo / Alloy: check for newer chart releases and bump the HelmRelease pins (read
   release notes for values-schema changes before crossing a major — Loki especially).
+- CloudNativePG operator: check for a newer chart release and bump the HelmRelease pin (read
+  release notes for CRD/values changes before crossing a major).
+- Postgres image: check whether the pinned `imageName` minor is behind and bump it (a minor is
+  a rolling restart). A major upgrade is a deliberate, manual operation — never silent.
 
 Yearly
 - Base image (Ubuntu LTS) release/EOL review; plan rebuild onto a newer LTS if needed.
@@ -294,6 +298,32 @@ Yearly
   `alloy-*`). Bump the HelmRelease `version`, commit to `main`. If the log path or labels
   change, the relabel rule building `__path__` is the place to look. The Alloy config syntax
   can change across majors — re-check the components on a major bump.
+
+### CloudNativePG (in-cluster Postgres)
+- Current version: operator chart 0.28.3 (appVersion 1.29.1), pinned in
+  `gitops/infrastructure/controllers/cnpg/helmrelease.yaml`. Postgres image pinned to
+  `ghcr.io/cloudnative-pg/postgresql:17.6` in the Cluster CRs.
+- Deployed by: Flux. Operator (HelmRelease `cloudnative-pg` in `cnpg-system`, cluster-scoped,
+  installs the postgresql.cnpg.io CRDs). Postgres Clusters are CRs in `infra-configs`
+  (`gitops/infrastructure/configs/postgres/`), applied after the operator is Ready.
+- Configured: 2026-06-18
+- Check by: 2026-07-18 (monthly)
+- Purpose: per-env in-cluster Postgres (one Cluster per env namespace). Currently `dev` only —
+  a single instance on a 5Gi `hcloud-volumes` PVC, with `app` database + `app` role and
+  credentials in the Secret `pg-app` (dev). PodMonitor enabled so kube-prometheus-stack scrapes
+  DB metrics. uat/prod are added by copying `configs/postgres/dev.yaml`.
+- Runbook: compare the chart against https://github.com/cloudnative-pg/charts/releases and the
+  operator/Postgres support matrix at https://cloudnative-pg.io. Bump the HelmRelease `version`,
+  commit to `main`; Flux reconciles. Postgres minor bumps: edit `imageName` in the Cluster CR
+  (rolling restart). Postgres major upgrades are manual (declarative offline/online upgrade) —
+  read the CNPG docs first.
+- DEFERRED (follow-up): automated backups. No WAL archiving / PITR is configured yet. When
+  ready, wire Barman Cloud (`.spec.backup.barmanObjectStore`) to an S3 bucket (the existing AWS
+  account is the natural home), add the bucket + scoped IAM creds, and store them as an
+  in-cluster Secret (Vault later). Until then, dev Postgres data survives pod restarts (PVC) but
+  has no off-cluster backup.
+- Secrets note: DB credentials are operator-generated in-cluster Secrets for now. Fold into the
+  Vault goal when Vault lands.
 
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)

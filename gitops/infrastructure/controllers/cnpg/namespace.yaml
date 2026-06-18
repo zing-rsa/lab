@@ -1,0 +1,8 @@
+# CloudNativePG operator namespace. Declared in the controllers layer so it exists before
+# the operator HelmRelease that targets it. The operator is cluster-scoped and watches all
+# namespaces — the per-env Postgres Clusters themselves live in dev/uat/prod (see
+# gitops/infrastructure/configs/postgres/), not here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system

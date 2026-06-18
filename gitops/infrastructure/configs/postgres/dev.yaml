@@ -1,0 +1,32 @@
+# Dev Postgres, owned by the CloudNativePG operator. Per-env model: one Cluster per env
+# namespace (uat/prod added later by copying this file). Applied by infra-configs after the
+# operator's CRDs are installed.
+#
+# Lab sizing: single instance (no HA) on a 5Gi hcloud-volumes PVC. The operator creates an
+# `app` database owned by an `app` role and stores its credentials in the Secret `pg-app`
+# (dev namespace) — apps consume that for now; folds into Vault later. Bump `instances` to
+# 2-3 for real HA (synchronous replicas) when an env needs it.
+#
+# Backups (WAL archiving / PITR to object storage) are deliberately NOT configured yet — see
+# the deferred item in MAINTENANCE.md.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: dev
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.6
+  storage:
+    size: 5Gi
+    storageClass: hcloud-volumes
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  # Expose Postgres metrics as a PodMonitor for the kube-prometheus-stack Prometheus to scrape
+  # (the PodMonitor CRD ships with that stack). Wires DB metrics into the existing Grafana.
+  monitoring:
+    enablePodMonitor: true
