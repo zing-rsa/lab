@@ -5,7 +5,7 @@
 #
 # Provider-neutral by design: the LB carries no provider-specific annotations here. Hetzner
 # LB defaults (location, use-private-ip) are set cluster-wide on the CCM in Terraform
-# (infra/hetzner/cluster/ccm.tf), so this tree stays portable — a provider move needs no
+# (iac/hetzner/cluster/ccm.tf), so this tree stays portable — a provider move needs no
 # change to the ingress config below. Per-Service annotations would override the CCM defaults
 # if a one-off ever needed it.
 #

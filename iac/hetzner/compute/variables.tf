@@ -25,7 +25,7 @@ variable "subnet_cidr" {
 }
 
 variable "worker_count" {
-  description = "Static (non-autoscaled) baseline workers. The control-plane is tainted unschedulable, so at least one static worker is REQUIRED as the always-on home for cluster-critical pods that don't tolerate the CP taint (CCM, CSI controller, autoscaler, Flux) and for baseline apps. The cluster-autoscaler (infra/hetzner/cluster) adds more on top, from zero."
+  description = "Static (non-autoscaled) baseline workers. The control-plane is tainted unschedulable, so at least one static worker is REQUIRED as the always-on home for cluster-critical pods that don't tolerate the CP taint (CCM, CSI controller, autoscaler, Flux) and for baseline apps. The cluster-autoscaler (iac/hetzner/cluster) adds more on top, from zero."
   type        = number
   default     = 1
 }

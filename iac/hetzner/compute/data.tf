@@ -1,4 +1,4 @@
-# Private network created in the network step (infra/hetzner/network).
+# Private network created in the network step (iac/hetzner/network).
 data "hcloud_network" "main" {
   name = var.project
 }

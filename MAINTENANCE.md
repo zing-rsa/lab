@@ -48,13 +48,13 @@ Yearly
 - Check by: 2026-07-14 (monthly)
 - Runbook: compare against
   https://github.com/hetznercloud/terraform-provider-hcloud/releases. Bump the
-  `version` in `infra/hetzner/network/backend.tf`, run `terraform init -upgrade`,
+  `version` in `iac/hetzner/network/backend.tf`, run `terraform init -upgrade`,
   then `terraform plan` to confirm no unexpected diffs.
 
 ### Node base image (Ubuntu)
 - Current version: ubuntu-24.04 (LTS, standard support to ~2029-04)
-- Used by: bastion (`infra/hetzner/network/variables.tf`, `bastion_image`) and all k3s
-  nodes (`infra/hetzner/compute/variables.tf`, `image`).
+- Used by: bastion (`iac/hetzner/network/variables.tf`, `bastion_image`) and all k3s
+  nodes (`iac/hetzner/compute/variables.tf`, `image`).
 - Configured: 2026-06-14
 - Check by: 2027-06-14 (yearly)
 - Runbook: nodes are cloud-init reproducible. To move to a newer LTS, update the variable
@@ -63,18 +63,18 @@ Yearly
   at a time so etcd quorum holds.
 - Gotcha (bastion): dual-homed (public eth0 + private enp7s0) and the Ubuntu image does
   NOT auto-configure the secondary private NIC at boot. Handled by the netplan file in
-  `infra/hetzner/network/cloud-init/bastion.yaml`. If you change the image/instance type
+  `iac/hetzner/network/cloud-init/bastion.yaml`. If you change the image/instance type
   and the private NIC comes up DOWN, that file is the place to look.
 - Gotcha (nodes): Hetzner gives private-only nodes their IP but NO default route and NO
   working DNS. Both are set explicitly in the netplan written by the node cloud-init
-  (`infra/hetzner/compute/cloud-init/{server,agent}.yaml.tftpl`): default via the network
+  (`iac/hetzner/compute/cloud-init/{server,agent}.yaml.tftpl`): default via the network
   gateway 10.0.0.1 (forwards to the bastion NAT per the 0.0.0.0/0 network route) and
   public resolvers 1.1.1.1 / 8.8.8.8. Symptom if broken: cloud-init k3s install fails with
   "Could not resolve host get.k3s.io".
 
 ### k3s
 - Current version: v1.35.5+k3s1 (pinned via `k3s_version` in
-  `infra/hetzner/compute/variables.tf`)
+  `iac/hetzner/compute/variables.tf`)
 - Configured: 2026-06-14
 - Check by: 2026-07-14 (monthly)
 - Runbook: bump `k3s_version` to the new stable. New nodes pick it up via cloud-init.
@@ -89,8 +89,8 @@ Yearly
 
 ### hcloud cloud-controller-manager (CCM)
 - Current version: chart/app 1.32.0 (pinned `ccm_chart_version` in
-  `infra/hetzner/cluster/variables.tf`)
-- Deployed by: `infra/hetzner/cluster` (Helm release `hccm` in `kube-system`).
+  `iac/hetzner/cluster/variables.tf`)
+- Deployed by: `iac/hetzner/cluster` (Helm release `hccm` in `kube-system`).
 - Configured: 2026-06-15
 - Check by: 2026-07-15 (monthly)
 - Purpose: clears the `uninitialized` node taint, sets providerIDs/addresses, and
@@ -101,15 +101,15 @@ Yearly
 - Runbook: compare against
   https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases. Bump
   `ccm_chart_version`, then re-apply the cluster stack (tunnel open):
-  `terraform -chdir=infra/hetzner/cluster apply`.
+  `terraform -chdir=iac/hetzner/cluster apply`.
 - Gotcha: the cluster stack's kubernetes/helm providers reach the API over the SSH
   tunnel only. Before any plan/apply: fetch `~/.kube/zing-lab` and open
   `ssh -J root@<bastion> -L 6443:127.0.0.1:6443 -N root@<cp-0>`.
 
 ### hcloud CSI driver
 - Current version: chart/app 2.21.2 (pinned `csi_chart_version` in
-  `infra/hetzner/cluster/variables.tf`)
-- Deployed by: `infra/hetzner/cluster` (Helm release `hcloud-csi` in `kube-system`).
+  `iac/hetzner/cluster/variables.tf`)
+- Deployed by: `iac/hetzner/cluster` (Helm release `hcloud-csi` in `kube-system`).
 - Configured: 2026-06-15
 - Check by: 2026-07-15 (monthly)
 - Purpose: dynamic PersistentVolumes backed by Hetzner Cloud Volumes. Provides the
@@ -117,19 +117,19 @@ Yearly
   `hcloud` secret (token key) created for the CCM.
 - Runbook: compare against https://github.com/hetznercloud/csi-driver/releases. Bump
   `csi_chart_version`, then re-apply the cluster stack (tunnel open):
-  `terraform -chdir=infra/hetzner/cluster apply`.
+  `terraform -chdir=iac/hetzner/cluster apply`.
 
 ### cluster-autoscaler (hcloud)
 - Current version: chart 9.57.0 (pinned `autoscaler_chart_version` in
-  `infra/hetzner/cluster/variables.tf`)
-- Deployed by: `infra/hetzner/cluster` (Helm release `cluster-autoscaler` in
+  `iac/hetzner/cluster/variables.tf`)
+- Deployed by: `iac/hetzner/cluster` (Helm release `cluster-autoscaler` in
   `kube-system`), official hcloud cloud provider.
 - Configured: 2026-06-15
 - Check by: 2026-07-15 (monthly)
 - Purpose: scales the `autoscaled` node pool (default min 0 / max 3, cx23, nbg1) from
   zero, on top of the static baseline worker. New nodes are private-only, attached to
   the cluster network, untainted (schedulable), and join via the cloud-init in
-  `infra/hetzner/cluster/cloud-init/autoscaler-agent.yaml.tftpl`.
+  `iac/hetzner/cluster/cloud-init/autoscaler-agent.yaml.tftpl`.
 - Requires: the static baseline worker (cluster `worker_count >= 1`). The control-plane
   is tainted unschedulable, so that worker is the only home for the autoscaler pod and
   other CP-taint-intolerant controllers; without it the autoscaler can never start to
@@ -138,7 +138,7 @@ Yearly
   join token, endpoint, and version. If the k3s token or first CP IP change, re-apply
   the cluster stack so the baked HCLOUD_CLOUD_INIT is refreshed.
 - Gotcha: the autoscaler-agent cloud-init must stay in sync with the static agent
-  (`infra/hetzner/compute/cloud-init/agent.yaml.tftpl`) MINUS the static --node-ip
+  (`iac/hetzner/compute/cloud-init/agent.yaml.tftpl`) MINUS the static --node-ip
   (autoscaled nodes use DHCP). If you change node networking, change both.
 - Runbook: compare against https://github.com/kubernetes/autoscaler/releases (chart tag
   `cluster-autoscaler-chart-*`). Bump `autoscaler_chart_version`, then re-apply the
@@ -146,9 +146,9 @@ Yearly
 
 ### Flux (GitOps)
 - Current version: flux 2.8.8 via the `fluxcd/flux` provider pinned `~> 1.8`
-  (`infra/hetzner/cluster/backend.tf`). `flux_bootstrap_git` uses `embedded_manifests`,
+  (`iac/hetzner/cluster/backend.tf`). `flux_bootstrap_git` uses `embedded_manifests`,
   so the Flux version follows the provider pin (provider 1.8.x bundles flux 2.8.x).
-- Deployed by: `infra/hetzner/cluster` (`flux_bootstrap_git`), reconciling the repo's
+- Deployed by: `iac/hetzner/cluster` (`flux_bootstrap_git`), reconciling the repo's
   `gitops/` tree on `main`. Flux components live in `gitops/flux-system`.
 - Configured: 2026-06-15
 - Check by: 2026-07-15 (monthly)
@@ -162,7 +162,7 @@ Yearly
   repo (generated by Terraform, stored in-cluster as `flux-system`).
 - Configured: 2026-06-15
 - Check by: yearly (or on provider rotation policy)
-- Runbook: these are managed by `infra/hetzner/cluster`. To rotate the hcloud or
+- Runbook: these are managed by `iac/hetzner/cluster`. To rotate the hcloud or
   Cloudflare token, create the new token at the provider, update the `TF_VAR_*` value,
   and `terraform apply`. To rotate the Flux deploy key, taint `tls_private_key.flux`
   and apply (re-registers the deploy key and updates the in-cluster secret). These stay
@@ -170,7 +170,7 @@ Yearly
 
 ### Terraform kubernetes / helm / flux / github / tls providers
 - Current versions: kubernetes `~> 2.31`, helm `~> 2.17`, flux `~> 1.8`,
-  github `~> 6.12`, tls `~> 4.0` (`infra/hetzner/cluster/backend.tf`)
+  github `~> 6.12`, tls `~> 4.0` (`iac/hetzner/cluster/backend.tf`)
 - Configured: 2026-06-15
 - Check by: 2026-07-15 (monthly)
 - Runbook: bump the pins, `terraform init -upgrade`, then `terraform plan` (tunnel
@@ -194,7 +194,7 @@ Yearly
 - Hetzner LB: the ingress LoadBalancer is the envoy Service Envoy Gateway generates. It
   carries NO provider-specific annotations — the CCM applies its cluster-wide defaults
   `HCLOUD_LOAD_BALANCERS_LOCATION` (nbg1) and `HCLOUD_LOAD_BALANCERS_USE_PRIVATE_IP` (true,
-  nodes are private-only), set in `infra/hetzner/cluster/ccm.tf`. This keeps the gitops tree
+  nodes are private-only), set in `iac/hetzner/cluster/ccm.tf`. This keeps the gitops tree
   provider-neutral. If the LB stops provisioning or can't reach targets, check those CCM env
   values and the CCM logs. A per-Service annotation on the envoy Service overrides the
   defaults if a one-off is ever needed.
@@ -330,6 +330,6 @@ Yearly
 - Configured: 2026-06-14
 - Check by: weekly (see Routine checks)
 - Runbook: NAT config lives in
-  `infra/hetzner/network/cloud-init/bastion.yaml`. Patches apply via normal
+  `iac/hetzner/network/cloud-init/bastion.yaml`. Patches apply via normal
   `apt upgrade` on the bastion. If the box is rebuilt, cloud-init re-applies the
   IP-forwarding sysctl and the MASQUERADE rule automatically.

@@ -1,7 +1,7 @@
 # gitops
 
 The portable workload tree, reconciled by Flux from `main`. Terraform bootstrapped Flux
-(`infra/hetzner/cluster`); from here on, changes are made by committing to this tree.
+(`iac/hetzner/cluster`); from here on, changes are made by committing to this tree.
 
 Nothing in here is provider-locked: the cloud provider only shows up as config (the
 Cloudflare token secret and the Hetzner LB, both supplied from outside this tree).
@@ -53,4 +53,4 @@ changes. Hardcoding `hcloud-volumes` would re-introduce provider coupling into t
 # Two things Terraform owns (do not redeclare here)
 
 - The `cert-manager` and `external-dns` namespaces, and the `cloudflare-api-token` secret in
-  each. Created by `infra/hetzner/cluster`; redeclaring them causes field-manager conflicts.
+  each. Created by `iac/hetzner/cluster`; redeclaring them causes field-manager conflicts.

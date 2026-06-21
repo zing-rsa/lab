@@ -54,7 +54,7 @@ Hetzner's DHCP does not fully configure these hosts; the cloud-init makes it
 deterministic and reproducible:
 - **Bastion** is dual-homed (public eth0 + private enp7s0). The image does not
   bring up the *secondary* private NIC at boot — a netplan file
-  (`infra/hetzner/network/cloud-init/bastion.yaml`) does. NAT also needs
+  (`iac/hetzner/network/cloud-init/bastion.yaml`) does. NAT also needs
   ip_forward + a MASQUERADE rule (FORWARD policy is already ACCEPT).
 - **Private-only nodes** get their IP but NO default route and NO DNS. The node
   cloud-init sets a default route via the network gateway `10.0.0.1` (which the
@@ -62,15 +62,35 @@ deterministic and reproducible:
   resolvers (1.1.1.1 / 8.8.8.8). Without these, the in-node k3s install can't
   reach `get.k3s.io`.
 
-## cluster (Terraform, `infra/hetzner/cluster`)
-Provider-specific cloud glue that must exist before GitOps. Kept in Terraform (not
-`gitops/`) so the gitops tree stays portable.
-- hcloud cloud-controller-manager (CCM) — provisions the ingress LB, wires node
-  addresses, sets correct providerIDs.
-- hcloud CSI — volumes (needed by CloudNativePG, Vault, observability).
-- cluster-autoscaler — official **hcloud** provider (not an ASG).
-- bootstrap secrets — hcloud token, Cloudflare token, Flux deploy key.
-- Flux — bootstrapped here, then reconciles the `gitops/` tree on `main`.
+## The Terraform / GitOps boundary
+The split is NOT "provider-specific vs portable". Portability is a property of
+*isolation* — provider coupling fenced into one swappable place — not of which tool
+manages it. A `gitops/infrastructure/providers/hetzner/` folder is exactly as portable as
+the same charts in Terraform. The real boundary:
+- Terraform owns what must exist *before* Flux can reconcile anything, or what has no
+  Kubernetes API for Flux to drive.
+- GitOps (Flux) owns everything reconcilable once the cluster can schedule pods.
+
+### Stays in Terraform (`iac/hetzner/cluster`)
+- Flux — bootstrapped here, then reconciles the `gitops/` tree on `main`. The entry point.
+- secret-zero — the hcloud token (`kube-system`), the autoscaler's k3s join-init, and the
+  Cloudflare token/namespaces (until Vault). These bootstrap the very platform a secrets
+  manager would run on, so they cannot come from in-cluster secrets/Vault (Vault needs CSI
+  for storage and CCM to schedule, both of which need the hcloud token — circular).
+- hcloud cloud-controller-manager (CCM) — kept here not for portability but because it is
+  the schedule-unblocker: it clears the node `uninitialized` taint and wires node
+  addresses/providerIDs, so nothing (including Flux's own controllers) schedules until it
+  runs. A genuine pre-Flux concern; putting it in gitops would force Flux controllers to
+  tolerate the taint. Also provisions the ingress LB.
+
+### Moves to GitOps (`gitops/infrastructure/providers/hetzner/`)
+Planned — see `CSI-AUTOSCALER-GITOPS-MIGRATION.md` for the phased how-to.
+- hcloud CSI — volumes (needed by CloudNativePG, Vault, observability). Just a chart +
+  StorageClass; references the Terraform-owned hcloud secret by name.
+- cluster-autoscaler — official **hcloud** provider (not an ASG). References the hcloud
+  secret and a Terraform-rendered node-init secret (the k3s join token/endpoint, which
+  only the compute stack's state has). Provider config (instance type, region, image, pool
+  size) becomes git-tracked values — the swappable provider layer.
 
 ## gitops (Flux, `gitops/`)
 Portable workloads, where the cloud provider is just config (drop-in replaceable).
