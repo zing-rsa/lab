@@ -3,8 +3,12 @@
 The portable workload tree, reconciled by Flux from `main`. Terraform bootstrapped Flux
 (`iac/hetzner/cluster`); from here on, changes are made by committing to this tree.
 
-Nothing in here is provider-locked: the cloud provider only shows up as config (the
-Cloudflare token secret and the Hetzner LB, both supplied from outside this tree).
+Provider coupling is allowed here but fenced into one place: `infrastructure/providers/<cloud>/`
+(currently the hcloud CSI driver). Everywhere else the cloud only shows up as config (the
+Cloudflare token secret, the Hetzner LB). The boundary with Terraform is "must exist before
+Flux / has no Kubernetes API" (CCM, secret-zero, Flux bootstrap — see `iac/hetzner/cluster`),
+NOT "provider-specific". Portability comes from isolating the coupling, not from which tool
+manages it: on another cloud you swap the `providers/` folder and nothing else moves.
 
 # Layout
 
@@ -12,9 +16,12 @@ Cloudflare token secret and the Hetzner LB, both supplied from outside this tree
   edit by hand.
 - `kustomization.yaml` - explicit root. Surfaces only flux-system and the two Kustomization
   CR files below, so Flux does not recursively double-apply everything under gitops/.
-- `infrastructure.yaml` - two Flux Kustomizations, `infra-controllers` then `infra-configs`
-  (dependsOn + wait), pointing at the dirs under `infrastructure/`.
+- `infrastructure.yaml` - three Flux Kustomizations, `infra-providers` then `infra-controllers`
+  then `infra-configs` (dependsOn + wait), pointing at the dirs under `infrastructure/`.
 - `apps.yaml` - the `apps` Flux Kustomization (dependsOn infra-configs), pointing at `apps/`.
+- `infrastructure/providers/hetzner/` - the cloud-coupled, reconcilable glue: the hcloud CSI
+  driver (HelmRelease + HelmRepository). Supplies the default StorageClass; reconciles first
+  because stateful workloads depend on it. The one provider-locked folder, kept isolated.
 - `infrastructure/controllers/` - operators as HelmReleases: Envoy Gateway, cert-manager,
   external-dns, and `observability/` (kube-prometheus-stack for metrics/alerting/Grafana, plus
   Loki for logs, Tempo for traces and Alloy as the DaemonSet collector). The observability dir
@@ -26,9 +33,10 @@ Cloudflare token secret and the Hetzner LB, both supplied from outside this tree
 
 # Reconcile order
 
-flux-system (root) -> infra-controllers (waits until HelmReleases Ready) -> infra-configs
--> apps. The wait matters: configs apply CRs (ClusterIssuer, Gateway, Certificate) whose
-CRDs are installed by the controllers.
+flux-system (root) -> infra-providers (CSI / default StorageClass) -> infra-controllers
+(waits until HelmReleases Ready) -> infra-configs -> apps. The waits matter: controllers
+with PVCs need the StorageClass, and configs apply CRs (ClusterIssuer, Gateway, Certificate)
+whose CRDs are installed by the controllers.
 
 # Ingress / DNS / certs model
 
@@ -46,9 +54,10 @@ CRDs are installed by the controllers.
 
 Apps that need persistent storage (CloudNativePG, Vault, observability) must NOT pin a
 provider-specific StorageClass. Leave `storageClassName` unset so the PVC binds the cluster
-default (currently `hcloud-volumes`, from the CSI driver Terraform installs). This keeps the
-tree portable: on another provider its own CSI driver supplies the default and nothing here
-changes. Hardcoding `hcloud-volumes` would re-introduce provider coupling into the gitops tree.
+default (currently `hcloud-volumes`, from the CSI driver in `infrastructure/providers/hetzner/`).
+This keeps the rest of the tree portable: on another provider you swap the providers folder for
+one whose CSI supplies the default and nothing else changes. Hardcoding `hcloud-volumes` outside
+the providers folder would leak provider coupling into the portable tree.
 
 # Two things Terraform owns (do not redeclare here)
 

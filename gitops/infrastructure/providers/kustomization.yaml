@@ -1,0 +1,7 @@
+# Provider-coupled platform pieces, one folder per cloud. Keeps the vendor coupling fenced
+# into a single swappable place instead of spread through controllers/configs. On another
+# provider, this is the folder that gets replaced.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - hetzner

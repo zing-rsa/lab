@@ -73,10 +73,11 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 3. Compute (done)
     - Hetzner instances - server and worker, k3s bootstrap
 4. Platform bootstrap (done)
-    - `iac/hetzner/cluster`: Hetzner CCM, CSI, cluster-autoscaler
+    - `iac/hetzner/cluster`: Hetzner CCM (the pre-Flux schedule-unblocker)
     - Bootstrap secrets (hcloud token, Cloudflare token)
     - Flux bootstrapped from Terraform - the Terraform -> GitOps handoff
 5. Core k8s via GitOps (`gitops/`)  (scaffolded, pending first reconcile)
+    - hcloud CSI driver (`infrastructure/providers/hetzner/`) - default StorageClass
     - Gateway API ingress (Envoy Gateway)
     - external-dns (Cloudflare)
     - cert-manager (DNS-01 wildcards)

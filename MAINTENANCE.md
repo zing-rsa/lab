@@ -19,9 +19,8 @@ Monthly
 - k3s: check the stable channel (https://update.k3s.io/v1-release/channels) and plan an
   upgrade if behind.
 - hcloud cloud-controller-manager: check for a newer chart release and bump the pin.
-- hcloud CSI driver: check for a newer chart release and bump the pin.
+- hcloud CSI driver: check for a newer chart release and bump the HelmRelease pin.
 - Flux: check for a new flux2 release and bump the flux provider pin.
-- cluster-autoscaler: check for a newer chart release and bump the pin.
 - Envoy Gateway: check for a newer chart release and bump the HelmRelease pin.
 - cert-manager: check for a newer chart release and bump the HelmRelease pin.
 - external-dns: check for a newer chart release and bump the HelmRelease pin.
@@ -38,7 +37,8 @@ Yearly
 - Base image (Ubuntu LTS) release/EOL review; plan rebuild onto a newer LTS if needed.
 - Gateway API CRDs (bundled with the Envoy Gateway chart): review the supported API
   version when bumping Envoy Gateway.
-- Re-read `desired-hetzner-architecture.md` and reconcile drift.
+- Re-read the design notes in `iac/hetzner/cluster/README.md` and `gitops/README.md` (the
+  Terraform/GitOps boundary) and reconcile any drift.
 
 ## Tracked resources
 
@@ -107,42 +107,22 @@ Yearly
   `ssh -J root@<bastion> -L 6443:127.0.0.1:6443 -N root@<cp-0>`.
 
 ### hcloud CSI driver
-- Current version: chart/app 2.21.2 (pinned `csi_chart_version` in
-  `iac/hetzner/cluster/variables.tf`)
-- Deployed by: `iac/hetzner/cluster` (Helm release `hcloud-csi` in `kube-system`).
-- Configured: 2026-06-15
+- Current version: chart/app 2.21.2 (pinned in
+  `gitops/infrastructure/providers/hetzner/helmrelease.yaml`)
+- Deployed by: Flux (HelmRelease `hcloud-csi` in `kube-system`), chart repo
+  https://charts.hetzner.cloud. Reconciled by the `infra-providers` Kustomization, which
+  runs (wait:true) before `infra-controllers` because it supplies the default StorageClass.
+- Configured: 2026-06-15 (moved from Terraform to gitops 2026-06-23)
 - Check by: 2026-07-15 (monthly)
 - Purpose: dynamic PersistentVolumes backed by Hetzner Cloud Volumes. Provides the
   default StorageClass `hcloud-volumes` (reclaimPolicy Delete). Reuses the kube-system
-  `hcloud` secret (token key) created for the CCM.
-- Runbook: compare against https://github.com/hetznercloud/csi-driver/releases. Bump
-  `csi_chart_version`, then re-apply the cluster stack (tunnel open):
-  `terraform -chdir=iac/hetzner/cluster apply`.
-
-### cluster-autoscaler (hcloud)
-- Current version: chart 9.57.0 (pinned `autoscaler_chart_version` in
-  `iac/hetzner/cluster/variables.tf`)
-- Deployed by: `iac/hetzner/cluster` (Helm release `cluster-autoscaler` in
-  `kube-system`), official hcloud cloud provider.
-- Configured: 2026-06-15
-- Check by: 2026-07-15 (monthly)
-- Purpose: scales the `autoscaled` node pool (default min 0 / max 3, cx23, nbg1) from
-  zero, on top of the static baseline worker. New nodes are private-only, attached to
-  the cluster network, untainted (schedulable), and join via the cloud-init in
-  `iac/hetzner/cluster/cloud-init/autoscaler-agent.yaml.tftpl`.
-- Requires: the static baseline worker (cluster `worker_count >= 1`). The control-plane
-  is tainted unschedulable, so that worker is the only home for the autoscaler pod and
-  other CP-taint-intolerant controllers; without it the autoscaler can never start to
-  scale up (deadlock). Do not set both `worker_count = 0` and `autoscaler_min = 0`.
-- Depends on: the compute stack's state (read via terraform_remote_state) for the k3s
-  join token, endpoint, and version. If the k3s token or first CP IP change, re-apply
-  the cluster stack so the baked HCLOUD_CLOUD_INIT is refreshed.
-- Gotcha: the autoscaler-agent cloud-init must stay in sync with the static agent
-  (`iac/hetzner/compute/cloud-init/agent.yaml.tftpl`) MINUS the static --node-ip
-  (autoscaled nodes use DHCP). If you change node networking, change both.
-- Runbook: compare against https://github.com/kubernetes/autoscaler/releases (chart tag
-  `cluster-autoscaler-chart-*`). Bump `autoscaler_chart_version`, then re-apply the
-  cluster stack (tunnel open).
+  `hcloud` secret (token key), which is still Terraform-owned secret-zero in
+  `iac/hetzner/cluster` — the CSI HelmRelease references it by name (chart default).
+- Runbook: compare against https://github.com/hetznercloud/csi-driver/releases. Bump the
+  HelmRelease `version`, commit to `main`; Flux reconciles. No tunnel/terraform needed.
+- Note: provider-coupled but reconcilable, so it lives in gitops under
+  `infrastructure/providers/hetzner/` — the isolated, swappable provider layer. The CCM
+  stays in Terraform because it is a pre-Flux concern (clears the uninitialized taint).
 
 ### Flux (GitOps)
 - Current version: flux 2.8.8 via the `fluxcd/flux` provider pinned `~> 1.8`

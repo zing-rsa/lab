@@ -1,5 +1,5 @@
 variable "hcloud_token" {
-  description = "Hetzner Cloud API token (secret-zero). Supply via TF_VAR_hcloud_token. Stored encrypted in remote state and written as the kube-system 'hcloud' secret consumed by the CCM (and later the CSI driver)."
+  description = "Hetzner Cloud API token (secret-zero). Supply via TF_VAR_hcloud_token. Stored encrypted in remote state and written as the kube-system 'hcloud' secret consumed by the CCM, and by the gitops-managed CSI driver (referenced by name)."
   type        = string
   sensitive   = true
 }
@@ -20,12 +20,6 @@ variable "ccm_chart_version" {
   description = "Pinned hcloud-cloud-controller-manager Helm chart version (chart == app version). Track in MAINTENANCE.md."
   type        = string
   default     = "1.32.0"
-}
-
-variable "csi_chart_version" {
-  description = "Pinned hcloud-csi Helm chart version (chart == app version). Track in MAINTENANCE.md."
-  type        = string
-  default     = "2.21.2"
 }
 
 variable "github_owner" {
@@ -65,49 +59,7 @@ variable "external_dns_namespace" {
 }
 
 variable "location" {
-  description = "Hetzner location (nbg1) for autoscaled nodes (the node group 'region') and the default ingress LB location (HCLOUD_LOAD_BALANCERS_LOCATION on the CCM). Match the compute stack."
+  description = "Hetzner location (nbg1) for the default ingress LB (HCLOUD_LOAD_BALANCERS_LOCATION on the CCM). Match the compute stack."
   type        = string
   default     = "nbg1"
-}
-
-variable "image" {
-  description = "Base image for autoscaled nodes. Match the cluster stack."
-  type        = string
-  default     = "ubuntu-24.04"
-}
-
-variable "autoscaler_chart_version" {
-  description = "Pinned cluster-autoscaler Helm chart version. Track in MAINTENANCE.md."
-  type        = string
-  default     = "9.57.0"
-}
-
-variable "autoscaler_pool_name" {
-  description = "Name of the autoscaler-managed node pool. Servers it creates are labelled with this; static CP/worker nodes are not part of it."
-  type        = string
-  default     = "autoscaled"
-}
-
-variable "autoscaler_min" {
-  description = "Minimum nodes in the autoscaled pool. Default 0: the static worker (cluster worker_count) is the baseline, and the autoscaler adds nodes from zero only under scheduling pressure. Raise it to keep extra warm capacity."
-  type        = number
-  default     = 0
-}
-
-variable "autoscaler_max" {
-  description = "Maximum nodes in the autoscaled pool."
-  type        = number
-  default     = 3
-}
-
-variable "autoscaler_instance_type" {
-  description = "Hetzner server type for autoscaled nodes."
-  type        = string
-  default     = "cx23"
-}
-
-variable "autoscaler_ssh_key" {
-  description = "Name of an hcloud SSH key to install on autoscaled nodes for debug access via the bastion."
-  type        = string
-  default     = "zing-lab-ubu-zing-admin"
 }

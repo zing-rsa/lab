@@ -1,0 +1,11 @@
+# Helm repo for the Hetzner Cloud charts. The CCM uses this same repo but stays in
+# Terraform (a pre-Flux concern), so this entry exists only for the gitops-managed
+# pieces under this provider folder — currently the CSI driver.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: hcloud
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://charts.hetzner.cloud
