@@ -23,7 +23,7 @@ variable "ccm_chart_version" {
 }
 
 variable "github_owner" {
-  description = "GitHub owner/org of the gitops repo. Also the owner the GITHUB_TOKEN (env) authenticates as."
+  description = "GitHub owner/org of the gitops repo. Used to build the SSH clone URL for the flux provider (ssh://git@github.com/<owner>/<repo>.git). No GitHub API auth is used."
   type        = string
   default     = "zing-rsa"
 }
@@ -38,6 +38,12 @@ variable "flux_path" {
   description = "Path in the repo Flux owns and reconciles. flux-system lands at <flux_path>/flux-system."
   type        = string
   default     = "gitops"
+}
+
+variable "flux_ssh_private_key" {
+  description = "PEM private key whose public half is registered on the repo as a WRITE deploy key (out of band). Supply via TF_VAR_flux_ssh_private_key, e.g. export TF_VAR_flux_ssh_private_key=\"$(cat ~/.ssh/flux-lab-deploy)\". Generate with ssh-keygen and register the public half once (see README)."
+  type        = string
+  sensitive   = true
 }
 
 variable "cloudflare_api_token" {

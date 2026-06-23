@@ -17,20 +17,38 @@ Deploys:
       it is a genuine pre-Flux concern. Also sets the cluster-wide ingress LB defaults.
 - Bootstrap secrets (secret-zero)
     - the hcloud token (`kube-system`) and the Cloudflare token (in the cert-manager
-      and external-dns namespaces), plus the Flux SSH deploy key. These can't live in
-      Vault because Vault runs on what they bootstrap.
+      and external-dns namespaces). These can't live in Vault because Vault runs on what
+      they bootstrap.
 - Flux
     - bootstrapped here. From this point on, `gitops/` is reconciled by Flux and changes
       are made by committing to `main`.
 
+# Flux auth (no GitHub token)
+
+Flux authenticates to the repo with an SSH deploy key registered out of band — there is no
+`github` provider and no `GITHUB_TOKEN`. Terraform never calls the GitHub API, so routine
+applies (and a one-command spin-up) need no token. The deploy key is a one-time repo setup
+(like the S3 state bucket), reused across teardown/rebuild.
+
+One-time setup:
+1. Generate a keypair (outside the repo):
+   `ssh-keygen -t ecdsa -b 256 -C "flux-lab" -f ~/.ssh/flux-lab-deploy -N ""`
+2. Add the public half as a deploy key WITH write access (bootstrap commits the gotk
+   manifests): repo → Settings → Deploy keys → Add, or
+   `gh repo deploy-key add ~/.ssh/flux-lab-deploy.pub --title flux-lab --allow-write`
+3. Supply the private half as `TF_VAR_flux_ssh_private_key` (a sensitive var, so it slots
+   into terragrunt inputs / a secrets store):
+   `export TF_VAR_flux_ssh_private_key="$(cat ~/.ssh/flux-lab-deploy)"`
+
 # Dependencies
 - A reachable cluster API - there is no public endpoint, so fetch the kubeconfig and open
   an SSH tunnel through the bastion before any plan/apply (local 6443 -> cp-0:6443).
+- The Flux deploy key registered as above.
 - Env vars:
     - `TF_VAR_hcloud_token` - Hetzner API token (CCM and the kube-system secret the
       gitops CSI driver also reads)
     - `TF_VAR_cloudflare_api_token` - Cloudflare token (Zone:Read + DNS:Edit)
-    - `GITHUB_TOKEN` - repo admin, to register the Flux deploy key (bootstrap only)
+    - `TF_VAR_flux_ssh_private_key` - the Flux deploy key's private half (PEM)
 
 # Apply
 1. Open the tunnel (see the `../compute` outputs / root README).
