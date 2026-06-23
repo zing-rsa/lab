@@ -2,6 +2,37 @@
 
 Infra and gitops setup I use for my personal deployments
 
+# Usage: 
+
+### Find the clusters kubeconfig
+```sh
+ssh ssh -J root@${LAB_BSTN_IP} root@10.0.1.10 'cat /etc/rancher/k3s/k3s.yaml'
+```
+> If copying this locally, you need to make sure the endpoint is pointing at the port you plan to portfoward to
+
+### Portfoward the cluster endpoint to your local machine:
+```sh
+ssh -J root@${LAB_BSTN_IP} -L 6443:127.0.0.1:6443 -N root@10.0.1.00
+```
+
+### Connect using k9s: 
+```sh
+# ... acquire kubeconfig, then:
+# ... portfoward, then:
+export KUBECONFIG=~/path/to/kubeconfig
+k9s
+```
+
+### Using terraform:
+```sh
+# ... acquire kubeconfig, then:
+# ... portfoward, then:
+export KUBECONFIG=~/path/to/kubeconfig
+export AWS_PROFILE=<creds_with_access_to_backend>
+cd iac/cluster
+terraform init
+```
+
 # Goals of the project
 
 Create an pseudo enterprise grade hosting setup for various apps and services that I want to run
