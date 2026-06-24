@@ -1,10 +1,10 @@
 # Secrets/credentials are supplied via the environment, not a file:
 #   export TF_VAR_hcloud_token=<hcloud-api-token>
-#   export TF_VAR_cloudflare_api_token=<cloudflare-token: Zone:Read + DNS:Edit>
-#   export TF_VAR_flux_ssh_private_key="$(cat ~/.ssh/flux-lab-deploy)"
+#   export TF_VAR_lab_cloudflare_api_token=<cloudflare-token: Zone:Read + DNS:Edit>
+#   export TF_VAR_lab_flux_ssh_private_key="$(cat ~/.ssh/flux-lab-deploy)"
 #
 # No GitHub PAT. Flux authenticates with an SSH deploy key registered on the repo out of
-# band (see README); TF_VAR_flux_ssh_private_key holds its private half.
+# band (see README); TF_VAR_lab_flux_ssh_private_key holds its private half.
 #
 # Optional overrides (defaults shown):
 # network_name           = "zing-lab"
@@ -22,4 +22,3 @@
 # autoscaler_min           = 1
 # autoscaler_max           = 3
 # autoscaler_instance_type = "cx23"
-# autoscaler_ssh_key       = "zing-lab-ubu-zing-admin"

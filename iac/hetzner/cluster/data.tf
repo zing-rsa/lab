@@ -11,3 +11,14 @@ data "terraform_remote_state" "compute" {
     region = "eu-west-1"
   }
 }
+
+# Network stack state: the admin SSH public keys, injected into autoscaled nodes via the
+# autoscaler-agent cloud-init
+data "terraform_remote_state" "network" {
+  backend = "s3"
+  config = {
+    bucket = "zing-lab-tf-state"
+    key    = "hetzner/network.tfstate"
+    region = "eu-west-1"
+  }
+}

@@ -6,6 +6,14 @@
 # because Hetzner gives private-only nodes neither. kubelet runs cloud-provider=external so
 # the CCM initialises the new node (clears the taint, sets providerID + private InternalIP).
 write_files:
+  - path: /root/.ssh/authorized_keys
+    permissions: "0600"
+    owner: "root:root"
+    append: true
+    content: |
+%{ for key in ssh_authorized_keys ~}
+      ${key}
+%{ endfor ~}
   - path: /etc/netplan/60-private.yaml
     permissions: "0600"
     content: |

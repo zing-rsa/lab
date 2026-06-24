@@ -16,16 +16,3 @@ output "k3s_token" {
   value     = random_password.k3s_token.result
   sensitive = true
 }
-
-output "kubeconfig_hint" {
-  description = "How to reach the cluster (no public API endpoint; tunnel via the bastion)."
-  value       = <<-EOT
-    # 1. fetch kubeconfig (server stays 127.0.0.1:6443, which is in the cert SAN):
-    ssh -J root@<bastion_public_ip> root@${local.first_cp_ip} 'cat /etc/rancher/k3s/k3s.yaml' > ~/.kube/zing-lab
-    # 2. open tunnel (local 6443 -> first CP 6443, through the bastion):
-    ssh -J root@<bastion_public_ip> -L 6443:127.0.0.1:6443 -N root@${local.first_cp_ip}
-    # 3. in another shell:
-    KUBECONFIG=~/.kube/zing-lab kubectl get nodes
-  EOT
-}
-

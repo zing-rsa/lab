@@ -1,3 +1,9 @@
+variable "lab_hcloud_token" {
+  description = "Hetzner Cloud API token. Supply via TF_VAR_lab_hcloud_token. Used only to configure the hcloud provider; provider config is not persisted to Terraform state."
+  type        = string
+  sensitive   = true
+}
+
 variable "project" {
   type    = string
   default = "zing-lab"
@@ -28,10 +34,4 @@ variable "k3s_version" {
   description = "Pinned k3s version (INSTALL_K3S_VERSION). Track in MAINTENANCE.md."
   type        = string
   default     = "v1.35.5+k3s1"
-}
-
-variable "ssh_key_names" {
-  description = "Names of existing hcloud_ssh_key resources (from the network step) to install on nodes for debug access via the bastion."
-  type        = list(string)
-  default     = ["zing-lab-ubu-zing-admin", "zing-lab-mac-zing-admin"]
 }

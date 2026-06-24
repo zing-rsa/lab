@@ -1,3 +1,6 @@
+# Secrets/credentials are supplied via the environment, not this file:
+#   export TF_VAR_hcloud_token=<hcloud-api-token>
+
 home_ip = "1.2.3.4/32"
 
 # Optional overrides (defaults shown):

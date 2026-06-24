@@ -3,9 +3,12 @@ data "hcloud_network" "main" {
   name = var.project
 }
 
-# SSH keys registered in the network step; installed on nodes for debug access
-# (reached via `ssh -J root@<bastion> root@<node-private-ip>`).
-data "hcloud_ssh_key" "admin" {
-  for_each = toset(var.ssh_key_names)
-  name     = each.value
+# Network stack state: the admin SSH key ids registered there, installed on nodes for debug access
+data "terraform_remote_state" "network" {
+  backend = "s3"
+  config = {
+    bucket = "zing-lab-tf-state"
+    key    = "hetzner/network.tfstate"
+    region = "eu-west-1"
+  }
 }

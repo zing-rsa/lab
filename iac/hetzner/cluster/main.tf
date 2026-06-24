@@ -1,6 +1,6 @@
-# The cluster API has no public endpoint. These providers talk to it through a
-# local kubeconfig whose server is 127.0.0.1:6443, which works while an SSH tunnel
-# (local 6443 -> cp-0:6443, via the bastion) is open
+#region PROVIDERS
+# These providers talk to the cluster through a local kubeconfig whose server is 127.0.0.1:6443(The cluster API has no public endpoint). 
+# Read more in the README
 provider "kubernetes" {
   config_path = pathexpand(var.kubeconfig_path)
 }
@@ -11,8 +11,6 @@ provider "helm" {
   }
 }
 
-# Flux bootstrap provider
-# Uses a keypair created out of band (ssh keygen) which is registered manually as a repository deploy key
 provider "flux" {
   kubernetes = {
     config_path = pathexpand(var.kubeconfig_path)
@@ -21,11 +19,15 @@ provider "flux" {
     url = "ssh://git@github.com/${var.github_owner}/${var.github_repository}.git"
     ssh = {
       username    = "git"
-      private_key = var.flux_ssh_private_key
+      # NOTE: created manually(ssh keygen) and registered manually as a repository deploy key on the repo
+      private_key = var.lab_flux_ssh_private_key
     }
   }
 }
+#endregion
 
+
+#region SECRETS
 
 # Secret-zero: the hcloud API token, consumed by the CCM from the conventional kube-system "hcloud" secret.
 resource "kubernetes_secret" "hcloud" {
@@ -41,22 +43,51 @@ resource "kubernetes_secret" "hcloud" {
   type = "Opaque"
 }
 
-# hcloud cloud-controller-manager.
-#  - Clears the node.cloudprovider.kubernetes.io/uninitialized taint, sets providerIDs
-#    and node addresses; this is what unblocks normal pod scheduling.
-#  - Tolerates the uninitialized taint itself and uses dnsPolicy: Default (node
-#    resolv.conf), so it can resolve api.hetzner.cloud before coredns schedules.
-#  - networking.enabled is left OFF on purpose: enabling it adds --allocate-node-cidrs
-#    (conflicts with k3s's own node-IPAM), hostNetwork, and a route controller we don't
-#    want (flannel already does pod networking). We instead inject HCLOUD_NETWORK so the
-#    instances controller is network-aware and reports each private-only node's private
-#    IP as its InternalIP. The route controller only starts when both --allocate-node-cidrs
-#    and --configure-cloud-routes are true, so leaving the former off keeps it off.
-#  - HCLOUD_LOAD_BALANCERS_* set cluster-wide LB defaults so the ingress Service needs no
-#    Hetzner-specific annotations. This keeps the provider coupling here (the cloud-glue
-#    layer) instead of in the portable gitops/ tree: location matches the nodes, and
-#    use-private-ip is required because the nodes are private-only (no public IP for the
-#    LB to target). Per-Service annotations still override these if ever needed.
+#region NAMESPACES
+
+resource "kubernetes_namespace" "cert_manager" {
+  metadata {
+    name   = var.cert_manager_namespace
+    labels = { "app.kubernetes.io/managed-by" = "terraform-platform" }
+  }
+}
+
+resource "kubernetes_namespace" "external_dns" {
+  metadata {
+    name   = var.external_dns_namespace
+    labels = { "app.kubernetes.io/managed-by" = "terraform-platform" }
+  }
+}
+#endregion
+
+# TODO: ideally we remove this requirement(move secrets management entirely to vault)
+resource "kubernetes_secret" "cloudflare_cert_manager" {
+  metadata {
+    name      = "cloudflare-api-token"
+    namespace = kubernetes_namespace.cert_manager.metadata[0].name
+  }
+  data = { api-token = var.lab_cloudflare_api_token }
+  type = "Opaque"
+}
+
+resource "kubernetes_secret" "cloudflare_external_dns" {
+  metadata {
+    name      = "cloudflare-api-token"
+    namespace = kubernetes_namespace.external_dns.metadata[0].name
+  }
+  data = { api-token = var.lab_cloudflare_api_token }
+  type = "Opaque"
+}
+
+
+#endregion
+
+
+#region CCM
+
+# Clears the uninitialized taint(from cloud-provider=external), sets providerIDs and node addresses; unblocks normal pod scheduling.
+# HCLOUD_LOAD_BALANCERS_* keeps the provider coupling here instead of in the portable gitops/ tree
+# use-private-ip is required because the nodes are private-only
 resource "helm_release" "hccm" {
   name       = "hccm"
   namespace  = "kube-system"
@@ -83,16 +114,75 @@ resource "helm_release" "hccm" {
 
   depends_on = [kubernetes_secret.hcloud]
 }
+#endregion
 
 
-# Flux bootstrap: the handoff from Terraform to GitOps 
+#region AUTOSCALER
+
+# This is bootstrapped by terraform because it must exist in order for the worker pool to spin up. 
+# Pods are pinned to the control plane so it is always scheduled and can spin the worker pool on bootstrap
+resource "helm_release" "cluster_autoscaler" {
+  name       = "cluster-autoscaler"
+  namespace  = "kube-system"
+  repository = "https://kubernetes.github.io/autoscaler"
+  chart      = "cluster-autoscaler"
+  version    = var.autoscaler_chart_version
+
+  values = [yamlencode({
+    cloudProvider = "hetzner"
+
+    autoscalingGroups = [{
+      name         = var.autoscaler_pool_name
+      minSize      = var.autoscaler_min
+      maxSize      = var.autoscaler_max
+      instanceType = var.autoscaler_instance_type
+      region       = var.location
+    }]
+
+    # Pin to the stable control-plane nodes (k3s labels servers with this role) and tolerate their taint
+    nodeSelector = {
+      "node-role.kubernetes.io/control-plane" = "true"
+    }
+    tolerations = [{
+      key      = "CriticalAddonsOnly"
+      operator = "Exists"
+    }]
+
+    extraEnvSecrets = {
+      HCLOUD_TOKEN = {
+        name = "hcloud"
+        key  = "token"
+      }
+    }
+
+    extraEnv = {
+      HCLOUD_IMAGE       = var.image
+      HCLOUD_NETWORK     = var.network_name
+      HCLOUD_PUBLIC_IPV4 = "false"
+      HCLOUD_PUBLIC_IPV6 = "false"
+      HCLOUD_CLOUD_INIT = base64encode(templatefile("${path.module}/cloud-init/autoscaler-agent.yaml.tftpl", {
+        k3s_version         = data.terraform_remote_state.compute.outputs.k3s_version
+        token               = data.terraform_remote_state.compute.outputs.k3s_token
+        first_cp_ip         = data.terraform_remote_state.compute.outputs.first_server_ip
+        ssh_authorized_keys = data.terraform_remote_state.network.outputs.ssh_public_keys
+      }))
+    }
+  })]
+
+  # Needs the token secret and the CCM: the CCM both lets this pod's node initialise and
+  # initialises the workers this creates (clears the taint, sets providerID + private IP).
+  depends_on = [kubernetes_secret.hcloud, helm_release.hccm]
+}
+#endregion
+
+
+#region FLUX
 resource "flux_bootstrap_git" "this" {
   path               = var.flux_path
   embedded_manifests = true
 
   # Depends on the CCM (so the uninitialized taint is cleared first) and on the autoscaler:
-  # Flux's pods don't tolerate the control-plane taint, so they need a worker to land on,
-  # and the autoscaler (min>=1) provisions one. Without this, bootstrap can race the first
-  # worker coming up.
+  # Flux's pods don't tolerate the control-plane taint, so they need a worker to land on
   depends_on = [helm_release.hccm, helm_release.cluster_autoscaler]
 }
+#endregion

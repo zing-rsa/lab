@@ -40,14 +40,14 @@ variable "flux_path" {
   default     = "gitops"
 }
 
-variable "flux_ssh_private_key" {
-  description = "PEM private key whose public half is registered on the repo as a WRITE deploy key (out of band). Supply via TF_VAR_flux_ssh_private_key, e.g. export TF_VAR_flux_ssh_private_key=\"$(cat ~/.ssh/flux-lab-deploy)\". Generate with ssh-keygen and register the public half once (see README)."
+variable "lab_flux_ssh_private_key" {
+  description = "PEM private key whose public half is registered on the repo as a WRITE deploy key (out of band). Supply via TF_VAR_lab_flux_ssh_private_key, e.g. export TF_VAR_lab_flux_ssh_private_key=\"$(cat ~/.ssh/flux-lab-deploy)\". Generate with ssh-keygen and register the public half once (see README)."
   type        = string
   sensitive   = true
 }
 
-variable "cloudflare_api_token" {
-  description = "Cloudflare API token (Zone:Read + DNS:Edit, scoped to the zone). Bootstrap secret-zero for external-dns and cert-manager until Vault. Supply via TF_VAR_cloudflare_api_token."
+variable "lab_cloudflare_api_token" {
+  description = "Cloudflare API token (Zone:Read + DNS:Edit, scoped to the zone). Bootstrap secret-zero for external-dns and cert-manager until Vault. Supply via TF_VAR_lab_cloudflare_api_token."
   type        = string
   sensitive   = true
 }
@@ -104,10 +104,4 @@ variable "autoscaler_instance_type" {
   description = "Hetzner server type for autoscaled worker nodes."
   type        = string
   default     = "cx23"
-}
-
-variable "autoscaler_ssh_key" {
-  description = "Name of an existing hcloud SSH key (created in the network step) to install on autoscaled nodes for debug access via the bastion."
-  type        = string
-  default     = "zing-lab-ubu-zing-admin"
 }

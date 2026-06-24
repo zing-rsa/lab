@@ -1,20 +1,24 @@
-locals {
-  # 3 control-plane nodes is fixed: etcd needs an odd quorum and 3 tolerates one loss.
-  control_plane_count = 3
-
-  # Static private IPs derived from the subnet: CPs at .10+. Worker nodes are no longer
-  # static — the cluster-autoscaler (iac/hetzner/cluster) owns every worker, created from
-  # zero with DHCP-assigned private IPs.
-  control_plane_ips = [for i in range(local.control_plane_count) : cidrhost(var.subnet_cidr, 10 + i)]
-
-  # First control-plane is the cluster-init node and the join/registration endpoint.
-  first_cp_ip = local.control_plane_ips[0]
-
-  ssh_key_ids = [for k in data.hcloud_ssh_key.admin : k.id]
+provider "hcloud" {
+  token = var.lab_hcloud_token
 }
 
-# Shared k3s join token. Stored (encrypted) in remote state; embedded in node user_data.
+#region LOCALS
+locals {
+  control_plane_count = 3
+
+  # Static private IPs derived from the subnet: CPs at .10+
+  control_plane_ips = [for i in range(local.control_plane_count) : cidrhost(var.subnet_cidr, 10 + i)]
+
+  # First control-plane is the cluster-init node and the join/registration endpoint. TODO: fix this snowflake
+  first_cp_ip = local.control_plane_ips[0]
+
+  ssh_key_ids = data.terraform_remote_state.network.outputs.ssh_key_ids
+}
+#endregion
+
+#region CONTROL PLANE NODES
 resource "random_password" "k3s_token" {
+  # Shared k3s join token. Stored (encrypted) in remote state; embedded in node user_data.
   length  = 48
   special = false
 }
@@ -52,10 +56,11 @@ resource "hcloud_server" "control_plane" {
   }
 
   # user_data only takes effect at first boot, but changing it forces replacement.
-  # Ignore it so a cloud-init edit never silently destroys a running control-plane node
-  # (which would wreck etcd quorum). Roll cloud-init changes intentionally, one node at a
+  # Ignore it so a cloud-init edit doesn't destroy nodes. Roll cloud-init changes intentionally, one node at a
   # time, with `terraform apply -replace=hcloud_server.control_plane[N]`.
   lifecycle {
     ignore_changes = [user_data]
   }
 }
+
+#endregion

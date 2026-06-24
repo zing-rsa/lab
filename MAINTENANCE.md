@@ -179,7 +179,7 @@ Yearly
 - Items: kube-system `hcloud` (Hetzner API token) and `cloudflare-api-token` in the
   cert-manager and external-dns namespaces, both managed by `iac/hetzner/cluster`. Plus
   the Flux SSH deploy key — registered on the repo OUT OF BAND (not Terraform-managed);
-  its private half is supplied to the flux provider via `TF_VAR_flux_ssh_private_key` and
+  its private half is supplied to the flux provider via `TF_VAR_lab_flux_ssh_private_key` and
   Flux stores it in-cluster as `flux-system`.
 - Configured: 2026-06-15 (Flux auth moved off a GitHub PAT to an out-of-band deploy key
   2026-06-23 — removed the `github` and `tls` providers and `GITHUB_TOKEN`)
@@ -187,7 +187,7 @@ Yearly
 - Runbook: to rotate the hcloud or Cloudflare token, create the new token at the provider,
   update the `TF_VAR_*` value, and `terraform apply`. To rotate the Flux deploy key:
   ssh-keygen a new pair, add the public half as a WRITE deploy key on the repo (UI or
-  `gh repo deploy-key add … --allow-write`), update `TF_VAR_flux_ssh_private_key`, and
+  `gh repo deploy-key add … --allow-write`), update `TF_VAR_lab_flux_ssh_private_key`, and
   `terraform apply` (the flux provider updates the in-cluster secret); then delete the old
   deploy key in GitHub. These stay outside Vault by necessity (they bootstrap the platform
   Vault will later run on).

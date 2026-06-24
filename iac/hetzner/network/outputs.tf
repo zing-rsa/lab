@@ -13,3 +13,13 @@ output "bastion_public_ipv4" {
 output "bastion_private_ip" {
   value = var.bastion_private_ip
 }
+
+# Consumed by compute (CP node ssh_keys, by id) and cluster (autoscaled-node cloud-init,
+# by public key) so the admin keys are registered once here and propagated downstream.
+output "ssh_key_ids" {
+  value = [for k in hcloud_ssh_key.admin : k.id]
+}
+
+output "ssh_public_keys" {
+  value = [for k in hcloud_ssh_key.admin : k.public_key]
+}

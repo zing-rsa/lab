@@ -6,7 +6,7 @@ Infra and gitops setup I use for my personal deployments
 
 ### Find the clusters kubeconfig
 ```sh
-ssh ssh -J root@${LAB_BSTN_IP} root@10.0.1.10 'cat /etc/rancher/k3s/k3s.yaml'
+ssh -J root@${LAB_BSTN_IP} root@${FIRST_CP_IP} 'cat /etc/rancher/k3s/k3s.yaml'
 ```
 > If copying this locally, you need to make sure the endpoint is pointing at the port you plan to portfoward to
 
@@ -98,13 +98,16 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 # rough approach: 
 
 1. Bootstrap (done)
-    - S3 bucket + DynamoDB table for remote state (manual one-time apply, then migrate)
+    - S3 bucket + DynamoDB table for remote state (manual one-time apply)
 2. Networking (done)
-    - Network Setup, Bastion/Nat
-3. Compute (done)
-    - Hetzner instances - server and worker, k3s bootstrap
-4. Platform bootstrap (done)
-    - `iac/hetzner/cluster`: Hetzner CCM (the pre-Flux schedule-unblocker)
+    - Hetzner Network Setup
+    - Bastion/Nat
+3. Compute (done): Hetzner instances 
+    - server/control plane nodes are bootstrapped
+    - k3s installed
+4. Platform bootstrap (done) (`iac/hetzner/cluster`):
+    - Hetzner CCM (the pre-Flux schedule-unblocker)
+    - Autoscaler - manages he scaling of the worker nodes(min: 1)
     - Bootstrap secrets (hcloud token, Cloudflare token)
     - Flux bootstrapped from Terraform - the Terraform -> GitOps handoff
 5. Core k8s via GitOps (`gitops/`)  (scaffolded, pending first reconcile)
@@ -112,6 +115,8 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - Gateway API ingress (Envoy Gateway)
     - external-dns (Cloudflare)
     - cert-manager (DNS-01 wildcards)
+
+
 6. Secrets
     - Vault
 7. Observability
@@ -133,6 +138,12 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
     - S3 and Dynamo state setup!
     - iac role created!
 
+# Known Limitations: 
+- Control plane node 1 is special right now
+    - We hardcode it's IP in the --server flags for other CP nodes. 
+    - We use it to connect to in connection scripts
+    - This isn't an issue for day-to-day operations, however it becomes a problem if we ever need to restart that node
+    - Ideally: we setup a load balancer for the CP, and use that IP everywhere. This means the first CP node can be destroyed and traffic is load balanced
 
 
 # Accepted tradeoffs for this project:
