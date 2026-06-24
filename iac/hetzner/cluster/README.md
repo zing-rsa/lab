@@ -15,6 +15,16 @@ Deploys:
     - clears the uninitialized node taint, assigns providerIDs and node addresses
       (the private IP, for our private-only nodes). Nothing schedules until this runs, so
       it is a genuine pre-Flux concern. Also sets the cluster-wide ingress LB defaults.
+- cluster-autoscaler (hcloud provider)
+    - owns EVERY worker node (there are no static workers). Creates private-only Hetzner
+      servers that join k3s via the autoscaler-agent cloud-init, from `min` (>=1, a warm
+      worker) up to `max` under scheduling pressure. Provider-specific cloud glue, coupled
+      to the cluster (needs the join token/endpoint/version from the compute stack's state,
+      read in `data.tf`), so it sits here next to the CCM rather than in `gitops/`. Pinned
+      to the control plane (nodeSelector on the control-plane role + a `CriticalAddonsOnly`
+      toleration): the CP nodes are the only stable, non-ephemeral nodes, so the controller
+      that recovers the cluster must not ride an autoscaled worker that can die. This also
+      lets it bootstrap the first worker from zero.
 - Bootstrap secrets (secret-zero)
     - the hcloud token (`kube-system`) and the Cloudflare token (in the cert-manager
       and external-dns namespaces). These can't live in Vault because Vault runs on what
@@ -41,6 +51,8 @@ One-time setup:
    `export TF_VAR_flux_ssh_private_key="$(cat ~/.ssh/flux-lab-deploy)"`
 
 # Dependencies
+- The `../compute` stack applied: its remote state supplies the k3s join token, endpoint,
+  and version that the autoscaler bakes into new worker nodes (read via `data.tf`).
 - A reachable cluster API - there is no public endpoint, so fetch the kubeconfig and open
   an SSH tunnel through the bastion before any plan/apply (local 6443 -> cp-0:6443).
 - The Flux deploy key registered as above.

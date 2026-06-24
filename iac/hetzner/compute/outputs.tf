@@ -2,10 +2,6 @@ output "control_plane_ips" {
   value = local.control_plane_ips
 }
 
-output "worker_ips" {
-  value = local.worker_ips
-}
-
 output "first_server_ip" {
   value = local.first_cp_ip
 }

@@ -90,7 +90,9 @@ resource "flux_bootstrap_git" "this" {
   path               = var.flux_path
   embedded_manifests = true
 
-  # Depends on the CCM so Flux's own pods can schedule (the uninitialized taint must be
-  # cleared first).
-  depends_on = [helm_release.hccm]
+  # Depends on the CCM (so the uninitialized taint is cleared first) and on the autoscaler:
+  # Flux's pods don't tolerate the control-plane taint, so they need a worker to land on,
+  # and the autoscaler (min>=1) provisions one. Without this, bootstrap can race the first
+  # worker coming up.
+  depends_on = [helm_release.hccm, helm_release.cluster_autoscaler]
 }

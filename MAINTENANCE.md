@@ -19,6 +19,7 @@ Monthly
 - k3s: check the stable channel (https://update.k3s.io/v1-release/channels) and plan an
   upgrade if behind.
 - hcloud cloud-controller-manager: check for a newer chart release and bump the pin.
+- cluster-autoscaler: check for a newer chart release and bump the pin.
 - hcloud CSI driver: check for a newer chart release and bump the HelmRelease pin.
 - Flux: check for a new flux2 release and bump the flux provider pin.
 - Envoy Gateway: check for a newer chart release and bump the HelmRelease pin.
@@ -66,9 +67,10 @@ Yearly
   `iac/hetzner/network/cloud-init/bastion.yaml`. If you change the image/instance type
   and the private NIC comes up DOWN, that file is the place to look.
 - Gotcha (nodes): Hetzner gives private-only nodes their IP but NO default route and NO
-  working DNS. Both are set explicitly in the netplan written by the node cloud-init
-  (`iac/hetzner/compute/cloud-init/{server,agent}.yaml.tftpl`): default via the network
-  gateway 10.0.0.1 (forwards to the bastion NAT per the 0.0.0.0/0 network route) and
+  working DNS. Both are set explicitly in the netplan written by the node cloud-init —
+  control-plane nodes in `iac/hetzner/compute/cloud-init/server.yaml.tftpl`, autoscaled
+  workers in `iac/hetzner/cluster/cloud-init/autoscaler-agent.yaml.tftpl`: default via the
+  network gateway 10.0.0.1 (forwards to the bastion NAT per the 0.0.0.0/0 network route) and
   public resolvers 1.1.1.1 / 8.8.8.8. Symptom if broken: cloud-init k3s install fails with
   "Could not resolve host get.k3s.io".
 
@@ -82,10 +84,16 @@ Yearly
   `INSTALL_K3S_VERSION`, or adopt the system-upgrade-controller later. Always upgrade
   control-plane nodes one at a time (etcd quorum), servers before agents.
 - Control-plane taint: servers install with `--node-taint CriticalAddonsOnly=true:NoExecute`
-  (see `cloud-init/server.yaml.tftpl`) to keep workloads off the control-plane. This
+  (see `cloud-init/server.yaml.tftpl`) to keep normal workloads off the control-plane. This
   only applies at node registration — control-plane nodes created before this was added
   must be tainted live (`kubectl taint node <cp> CriticalAddonsOnly=true:NoExecute`) or
   recreated one at a time with `terraform apply -replace`.
+- The control plane is NOT fully dedicated: the node-lifecycle controllers tolerate the taint
+  and run there as the always-on home they need (there is no static worker). These are k3s's
+  bundled CoreDNS, the hcloud CCM (tolerates it by chart default), and the cluster-autoscaler
+  (explicit toleration in `iac/hetzner/cluster/autoscaler.tf`). Everything else stays pending
+  until the autoscaler provisions a (non-tainted) worker. If new infra ever needs to run
+  before the first worker exists, give it a `CriticalAddonsOnly` toleration too.
 
 ### hcloud cloud-controller-manager (CCM)
 - Current version: chart/app 1.32.0 (pinned `ccm_chart_version` in
@@ -105,6 +113,37 @@ Yearly
 - Gotcha: the cluster stack's kubernetes/helm providers reach the API over the SSH
   tunnel only. Before any plan/apply: fetch `~/.kube/zing-lab` and open
   `ssh -J root@<bastion> -L 6443:127.0.0.1:6443 -N root@<cp-0>`.
+
+### cluster-autoscaler
+- Current version: chart 9.57.0 (pinned `autoscaler_chart_version` in
+  `iac/hetzner/cluster/variables.tf`)
+- Deployed by: `iac/hetzner/cluster` (Helm release `cluster-autoscaler` in `kube-system`),
+  chart repo https://kubernetes.github.io/autoscaler, hcloud cloud provider.
+- Configured: 2026-06-24
+- Check by: 2026-07-24 (monthly)
+- Purpose: owns every worker node (there are no static workers). Scales a single pool
+  (`autoscaled`) from `autoscaler_min` (default 1, a warm worker) to `autoscaler_max`
+  (default 3) under scheduling pressure. New nodes are private-only, attached to the cluster
+  network, and join via `cloud-init/autoscaler-agent.yaml.tftpl` (DHCP, no static node-ip).
+  Bakes the k3s join token/endpoint/version from the compute stack's state (`data.tf`).
+- Stateful note: all workers are autoscaled, so stateful pods (CNPG Postgres, the Prometheus/
+  Loki/Tempo TSDBs) live on nodes that can scale down. We accept the churn — Hetzner CSI
+  volumes reattach to the replacement node; expect brief restarts on scale-down. `min>=1`
+  keeps one node warm, which limits how often this happens.
+- Scheduling: PINNED to the control plane (nodeSelector on `node-role.kubernetes.io/control-plane`
+  + a `CriticalAddonsOnly` toleration in `autoscaler.tf`, since the chart has no default
+  tolerations). The CP nodes are the only stable, non-ephemeral nodes, so the controller that
+  recovers the cluster must not ride an autoscaled worker that can scale down or die — a
+  toleration alone would let the scheduler place it on a worker. Pinning also lets it bootstrap
+  the first worker from zero. The CCM and CoreDNS already tolerate the taint (not pinned, but
+  they fall back to the CP the same way).
+- Runbook: compare against
+  https://github.com/kubernetes/autoscaler/releases (tag `cluster-autoscaler-chart-*`). Bump
+  `autoscaler_chart_version`, then re-apply the cluster stack (tunnel open):
+  `terraform -chdir=iac/hetzner/cluster apply`. Match the autoscaler's hcloud provider version
+  against the k3s/Kubernetes version when crossing a major.
+- Gotcha: changing the autoscaler-agent cloud-init only affects nodes created AFTER the
+  change — existing autoscaled nodes are not recreated. Drain/delete a node to roll it.
 
 ### hcloud CSI driver
 - Current version: chart/app 2.21.2 (pinned in

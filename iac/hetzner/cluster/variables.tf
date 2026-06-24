@@ -65,7 +65,49 @@ variable "external_dns_namespace" {
 }
 
 variable "location" {
-  description = "Hetzner location (nbg1) for the default ingress LB (HCLOUD_LOAD_BALANCERS_LOCATION on the CCM). Match the compute stack."
+  description = "Hetzner location (nbg1) for the default ingress LB (HCLOUD_LOAD_BALANCERS_LOCATION on the CCM) and the region of the autoscaled node pool. Match the compute stack."
   type        = string
   default     = "nbg1"
+}
+
+variable "image" {
+  description = "Base image for autoscaler-created worker nodes (HCLOUD_IMAGE). Match the compute stack."
+  type        = string
+  default     = "ubuntu-24.04"
+}
+
+variable "autoscaler_chart_version" {
+  description = "Pinned cluster-autoscaler Helm chart version. Track in MAINTENANCE.md."
+  type        = string
+  default     = "9.57.0"
+}
+
+variable "autoscaler_pool_name" {
+  description = "Name of the autoscaler-managed node pool. Every worker the autoscaler creates is part of it; there are no static workers."
+  type        = string
+  default     = "autoscaled"
+}
+
+variable "autoscaler_min" {
+  description = "Minimum nodes in the autoscaled pool. Kept >=1 so a schedulable worker is always warm (the control plane is tainted, so a min of 0 risks nothing being able to schedule between scale-downs). The autoscaler adds more under scheduling pressure."
+  type        = number
+  default     = 1
+}
+
+variable "autoscaler_max" {
+  description = "Maximum nodes in the autoscaled pool."
+  type        = number
+  default     = 3
+}
+
+variable "autoscaler_instance_type" {
+  description = "Hetzner server type for autoscaled worker nodes."
+  type        = string
+  default     = "cx23"
+}
+
+variable "autoscaler_ssh_key" {
+  description = "Name of an existing hcloud SSH key (created in the network step) to install on autoscaled nodes for debug access via the bastion."
+  type        = string
+  default     = "zing-lab-ubu-zing-admin"
 }
