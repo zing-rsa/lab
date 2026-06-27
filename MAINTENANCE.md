@@ -31,6 +31,8 @@ Monthly
   release notes for values-schema changes before crossing a major — Loki especially).
 - CloudNativePG operator: check for a newer chart release and bump the HelmRelease pin (read
   release notes for CRD/values changes before crossing a major).
+- Vault: check for a newer chart release and bump the HelmRelease pin (read release notes for a
+  Vault binary version bump before crossing a major).
 - Postgres image: check whether the pinned `imageName` minor is behind and bump it (a minor is
   a rolling restart). A major upgrade is a deliberate, manual operation — never silent.
 
@@ -349,6 +351,39 @@ Yearly
   has no off-cluster backup.
 - Secrets note: DB credentials are operator-generated in-cluster Secrets for now. Fold into the
   Vault goal when Vault lands.
+
+### Vault (secrets management)
+- Current version: chart 0.33.0 (app Vault 1.21.2), pinned in
+  `gitops/infrastructure/controllers/vault/helmrelease.yaml`.
+- Deployed by: Flux (HelmRelease `vault` in the `vault` namespace), chart repo
+  https://helm.releases.hashicorp.com.
+- Configured: 2026-06-27
+- Check by: 2026-07-27 (monthly)
+- Purpose: single-node Vault on integrated Raft storage (1Gi PVC off the default StorageClass),
+  manual Shamir unseal. Source of truth for application/platform secrets; the External Secrets
+  Operator syncs Vault paths into native k8s Secrets. No ingress — reached via port-forward.
+- Placement: pinned to the control-plane (nodeSelector `node-role.kubernetes.io/control-plane`
+  + `CriticalAddonsOnly` toleration), mirroring the cluster-autoscaler. CP nodes are the only
+  stable nodes, so a sealed-on-restart event only happens on a genuine restart, not on routine
+  worker scale-down.
+- disableWait: the HelmRelease sets `install.disableWait`/`upgrade.disableWait` because a fresh
+  Vault is sealed and its pod never reports Ready until manually init'd/unsealed. Without it the
+  release would never go Ready and would hang `infra-controllers` (wait:true), blocking the whole
+  platform. With it, Vault's sealed state is decoupled from platform reconcile.
+- Manual unseal (accepted tradeoff): Vault must be initialized once and unsealed after every pod
+  restart. This is the one deliberate break from the "buildable from scratch, minimal manual
+  intervention" goal. Auto-unseal via AWS KMS (the existing AWS account) is the future path that
+  restores it.
+- Init runbook (one-time, after first reconcile): port-forward
+  `kubectl -n vault port-forward svc/vault 8200:8200`, then with `VAULT_ADDR=http://127.0.0.1:8200`
+  run `vault operator init` and store the unseal keys + root token OUT OF BAND (these are the
+  secret-zero of the whole secrets system — do not commit them). Or in-pod:
+  `kubectl -n vault exec -it vault-0 -- vault operator init`.
+- Unseal runbook (after any restart): `kubectl -n vault exec -it vault-0 -- vault operator unseal`
+  (repeat for the key-shares threshold), or via the port-forward + `vault operator unseal`.
+- Upgrade runbook: compare against https://github.com/hashicorp/vault-helm/releases. Bump the
+  HelmRelease `version`, commit to `main`; Flux reconciles. A chart upgrade that rolls the pod
+  reseals Vault — unseal afterwards. Read release notes before crossing a Vault binary major.
 
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)

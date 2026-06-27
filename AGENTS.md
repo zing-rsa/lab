@@ -1,4 +1,5 @@
 # General rules: 
+- always familiarize yourself with the README
 - keep responses concise
 - keep .md files simple, no heavy markdown use(tables, etc)
     - just the basics(eg. heading, text styling, bullet points, numbered lists, stuff humans type easily)
@@ -14,3 +15,4 @@
     - never reference old code or things that have been removed("")
 - try to keep to existing patterns as much as possible
 - minimize the amount of terraform files per stack. There should be a `main.tf`, where providers are set. Resources should be kept under this except for when there is a good reason to split the resource into it's own file. 
+- all features should be built keeping in mind that the entire stack must be buildable from scratch, with as little manual intervention as possible

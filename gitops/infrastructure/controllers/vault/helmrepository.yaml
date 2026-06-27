@@ -1,0 +1,9 @@
+# HashiCorp Helm repo (Vault + Vault Secrets Operator charts).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: hashicorp
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://helm.releases.hashicorp.com

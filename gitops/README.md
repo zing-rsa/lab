@@ -23,9 +23,11 @@ manages it: on another cloud you swap the `providers/` folder and nothing else m
   driver (HelmRelease + HelmRepository). Supplies the default StorageClass; reconciles first
   because stateful workloads depend on it. The one provider-locked folder, kept isolated.
 - `infrastructure/controllers/` - operators as HelmReleases: Envoy Gateway, cert-manager,
-  external-dns, and `observability/` (kube-prometheus-stack for metrics/alerting/Grafana, plus
-  Loki for logs, Tempo for traces and Alloy as the DaemonSet collector). The observability dir
-  also declares its own `observability` namespace so it exists before its HelmReleases.
+  external-dns, `observability/` (kube-prometheus-stack for metrics/alerting/Grafana, plus
+  Loki for logs, Tempo for traces and Alloy as the DaemonSet collector), `cnpg/` and `vault/`.
+  The observability, cnpg and vault dirs also declare their own namespace so it exists before
+  their HelmReleases. Vault is pinned to the control-plane (manual unseal; see MAINTENANCE.md)
+  and its HelmRelease uses disableWait so a sealed Vault does not block the controllers layer.
 - `infrastructure/configs/` - the CRs those operators own: env namespaces, Let's Encrypt
   ClusterIssuers, the shared Gateway, the per-env wildcard Certificates, and the Grafana
   HTTPRoute (`observability.yaml`).

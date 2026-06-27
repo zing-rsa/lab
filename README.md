@@ -89,7 +89,7 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 - Terraform state            `S3+Dynamo (on AWS)`
 - Application layer          `VMs + k3s + helm/kustomize (on Hetzner)`
 - Observability              `Self hosted Grafana LGTM`
-- Secrets management         `Vault + Vault Operator`
+- Secrets management         `Vault + External Secrets Operator (ESO)`
 - Ingress                    `Gateway API (Envoy Gateway)`
 - Cert management            `cert-manager`
 - Backup/DR                  `N/A for now`
@@ -118,7 +118,8 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 
 
 6. Secrets
-    - Vault
+    - Vault (single-node Raft, manual unseal) + External Secrets Operator syncing
+      Vault paths into k8s Secrets
 7. Observability
     - Grafana LGTM stack
 8. DB
