@@ -9,4 +9,5 @@ resources:
   - certificates.yaml
   - http-redirect.yaml
   - observability.yaml
+  - ghcr-pull-secret.yaml
   - postgres

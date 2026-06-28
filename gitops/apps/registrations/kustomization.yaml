@@ -1,0 +1,6 @@
+# App registrations: one file per external app repo. Each declares a Flux GitRepository (the app
+# repo) plus per-env Kustomizations that reconcile its deploy/overlays/<env> into the dev/uat/prod
+# namespaces. Add <app>.yaml here to onboard an app — see docs/deploying-an-app.md for the template.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

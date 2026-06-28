@@ -1,0 +1,65 @@
+# Reusable CD: pin an image tag into an env overlay and commit it to the calling app repo. Flux
+# (registered in the lab repo) then reconciles that overlay into the matching env namespace.
+# Deploying to dev and promoting to uat/prod are the same action with a different `env`.
+# Called from a consuming repo (uses: <owner>/lab/.github/workflows/deploy.yml@main); the caller
+# job must grant `contents: write`.
+name: deploy
+
+on:
+  workflow_call:
+    inputs:
+      env:
+        description: "Target environment: dev | uat | prod."
+        type: string
+        required: true
+      tag:
+        description: "Image tag to deploy — a commit SHA (dev) or a release version like v1.0.0 (uat/prod)."
+        type: string
+        required: true
+      image:
+        description: "Image repository (no tag); must match the image name in the overlay. Defaults to ghcr.io/<owner>/<repo>."
+        type: string
+        required: false
+        default: ""
+      overlay_path:
+        description: "Path to the env overlay. Defaults to deploy/overlays/<env>."
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve inputs
+        id: r
+        run: |
+          IMAGE="${{ inputs.image }}"
+          if [ -z "$IMAGE" ]; then IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"; fi
+          OVERLAY="${{ inputs.overlay_path }}"
+          if [ -z "$OVERLAY" ]; then OVERLAY="deploy/overlays/${{ inputs.env }}"; fi
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "overlay=$OVERLAY" >> "$GITHUB_OUTPUT"
+
+      - name: Install kustomize
+        run: |
+          VERSION=v5.4.3
+          curl -sL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${VERSION}/kustomize_${VERSION}_linux_amd64.tar.gz" | tar xz
+          sudo install kustomize /usr/local/bin/
+
+      - name: Pin image tag in overlay
+        run: |
+          cd "${{ steps.r.outputs.overlay }}"
+          kustomize edit set image "${{ steps.r.outputs.image }}:${{ inputs.tag }}"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "deploy(${{ inputs.env }}): ${{ steps.r.outputs.image }}:${{ inputs.tag }}" || { echo "no change"; exit 0; }
+          git push

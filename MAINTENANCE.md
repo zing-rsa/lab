@@ -475,6 +475,24 @@ Yearly
   HelmRelease `version`, commit to `main`; Flux reconciles. Read release notes for CRD/API version
   changes before crossing a major.
 
+### Application CI/CD (reusable workflows + GHCR)
+- Components: reusable GitHub Actions workflows `.github/workflows/build.yml` and `deploy.yml`,
+  called from consuming app repos (see `docs/deploying-an-app.md`). `build` pushes images to GHCR;
+  `deploy` pins an image tag into an app repo's env overlay (Flux then reconciles it).
+- Pinned: actions `actions/checkout@v4`, `docker/login-action@v3`, `docker/setup-buildx-action@v3`,
+  `docker/build-push-action@v6`; kustomize `v5.4.3` (downloaded in `deploy.yml`).
+- Configured: 2026-06-28
+- Check by: 2026-09-28 (quarterly)
+- Runbook: bump the action major tags and the kustomize version in the two workflow files; commit
+  to `main`. Consuming repos reference them as `@main`, so they pick up changes automatically —
+  keep workflow inputs backward compatible, or have consumers pin a tag and bump deliberately.
+- GHCR pull token: a `read:packages` PAT in OpenBao `secret/ghcr` (ESO syncs it as the `ghcr`
+  dockerconfigjson pull secret into dev/uat/prod via
+  `gitops/infrastructure/configs/ghcr-pull-secret.yaml`). Rotate: create a new PAT, re-run
+  `bao kv put secret/ghcr username=<user> token=<pat>`; ESO re-syncs. Check yearly / on policy.
+- Onboarding touch-points (per app): a registration file under `gitops/apps/registrations/`, and
+  (if the app needs a DB) a managed role in each env `pg` cluster — see `docs/deploying-an-app.md`.
+
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)
 - Configured: 2026-06-14

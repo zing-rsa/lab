@@ -9,6 +9,9 @@
 #
 # Backups (WAL archiving / PITR to object storage) are deliberately NOT configured yet — see
 # the deferred item in MAINTENANCE.md.
+#
+# Per-app databases: an app declares a CNPG Database CR (in its own repo) owned by a per-app role;
+# that role is added here under spec.managed.roles with a passwordSecret. See docs/deploying-an-app.md.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

@@ -43,6 +43,13 @@ cd iac/cluster
 terraform init
 ```
 
+# Deploying applications
+
+Apps live in their own repos and deploy onto this cluster via reusable GitHub Actions workflows
+(`.github/workflows/build.yml`, `deploy.yml`) plus a Flux registration under
+`gitops/apps/registrations/`. See `docs/deploying-an-app.md` for the full guide — repo layout,
+CI/CD wiring, secrets (OpenBao + ESO), per-app database, and dev>uat>prod promotion.
+
 # Goals of the project
 
 Create an pseudo enterprise grade hosting setup for various apps and services that I want to run

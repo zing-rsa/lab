@@ -1,7 +1,9 @@
-# App overlays, one entry per env deployment. Add a per-app directory as workloads land.
+# hello is the in-repo platform smoke test (centralized). Real apps live in their own repos and
+# are onboarded under registrations/ (Flux GitRepository + per-env Kustomizations pointing at them).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - hello/dev
   - hello/uat
   - hello/prod
+  - registrations
