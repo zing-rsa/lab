@@ -2,6 +2,15 @@
 
 Infra and gitops setup I use for my personal deployments
 
+# Prerequisites:
+
+1. AWS profile to use for s3 backend
+2. `TF_VAR_lab_flux_ssh_private_key` - the private key for the keypair used for flux to deploy to github
+    - the corresponding public key must be registered on the repos you want to monitor
+3. `TF_VAR_hcloud_token` - Hetzner project token, for tf changes
+4. `TF_VAR_lab_cloudflare_api_token` - cloudflare DNS management token
+    - ideally this will move in future
+
 # Usage: 
 
 ### Find the clusters kubeconfig
@@ -89,7 +98,7 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 - Terraform state            `S3+Dynamo (on AWS)`
 - Application layer          `VMs + k3s + helm/kustomize (on Hetzner)`
 - Observability              `Self hosted Grafana LGTM`
-- Secrets management         `Vault + External Secrets Operator (ESO)`
+- Secrets management         `OpenBao + External Secrets Operator (ESO)`
 - Ingress                    `Gateway API (Envoy Gateway)`
 - Cert management            `cert-manager`
 - Backup/DR                  `N/A for now`
@@ -118,8 +127,8 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 
 
 6. Secrets
-    - Vault (single-node Raft, manual unseal) + External Secrets Operator syncing
-      Vault paths into k8s Secrets
+    - OpenBao (single-node Raft, static-key auto-unseal, declarative self-init) +
+      External Secrets Operator syncing OpenBao paths into k8s Secrets
 7. Observability
     - Grafana LGTM stack
 8. DB

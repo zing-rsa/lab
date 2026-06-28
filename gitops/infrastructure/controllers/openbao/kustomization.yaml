@@ -1,0 +1,8 @@
+# Namespace is NOT declared here: Terraform (iac/hetzner/cluster) owns the openbao namespace
+# and pre-creates the openbao-init secret (static seal key + admin password) in it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - helmrepository.yaml
+  - auth-delegator.yaml
+  - helmrelease.yaml

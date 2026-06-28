@@ -24,13 +24,16 @@ manages it: on another cloud you swap the `providers/` folder and nothing else m
   because stateful workloads depend on it. The one provider-locked folder, kept isolated.
 - `infrastructure/controllers/` - operators as HelmReleases: Envoy Gateway, cert-manager,
   external-dns, `observability/` (kube-prometheus-stack for metrics/alerting/Grafana, plus
-  Loki for logs, Tempo for traces and Alloy as the DaemonSet collector), `cnpg/` and `vault/`.
-  The observability, cnpg and vault dirs also declare their own namespace so it exists before
-  their HelmReleases. Vault is pinned to the control-plane (manual unseal; see MAINTENANCE.md)
-  and its HelmRelease uses disableWait so a sealed Vault does not block the controllers layer.
+  Loki for logs, Tempo for traces and Alloy as the DaemonSet collector), `cnpg/`, `openbao/`
+  and `external-secrets/`. The observability, cnpg and external-secrets dirs also declare their
+  own namespace so it exists before their HelmReleases (openbao's is Terraform-owned). OpenBao
+  is pinned to the control-plane; it static-key auto-unseals and self-initializes (see
+  MAINTENANCE.md), and its HelmRelease uses disableWait so a seal/init hiccup cannot block the
+  controllers layer.
 - `infrastructure/configs/` - the CRs those operators own: env namespaces, Let's Encrypt
-  ClusterIssuers, the shared Gateway, the per-env wildcard Certificates, and the Grafana
-  HTTPRoute (`observability.yaml`).
+  ClusterIssuers, the shared Gateway, the per-env wildcard Certificates, the Grafana
+  HTTPRoute (`observability.yaml`), and the ESO `ClusterSecretStore` (`external-secrets/`)
+  backing ExternalSecrets with OpenBao.
 - `apps/` - workloads (empty for now).
 
 # Reconcile order
@@ -54,14 +57,26 @@ whose CRDs are installed by the controllers.
 
 # Storage (stateful workloads)
 
-Apps that need persistent storage (CloudNativePG, Vault, observability) must NOT pin a
+Apps that need persistent storage (CloudNativePG, OpenBao, observability) must NOT pin a
 provider-specific StorageClass. Leave `storageClassName` unset so the PVC binds the cluster
 default (currently `hcloud-volumes`, from the CSI driver in `infrastructure/providers/hetzner/`).
 This keeps the rest of the tree portable: on another provider you swap the providers folder for
 one whose CSI supplies the default and nothing else changes. Hardcoding `hcloud-volumes` outside
 the providers folder would leak provider coupling into the portable tree.
 
-# Two things Terraform owns (do not redeclare here)
+# Secrets (OpenBao + ESO)
+
+- OpenBao is the source of truth for application/platform secrets. It static-key auto-unseals
+  and self-initializes on first start (kv-v2 engine at `secret/`, Kubernetes auth, the ESO read
+  policy + role, a break-glass admin); see MAINTENANCE.md.
+- The `external-secrets/` ClusterSecretStore (`openbao`) lets any namespace pull from OpenBao:
+  write a secret (`bao kv put secret/<path> key=value`) then create an `ExternalSecret`
+  referencing `kind: ClusterSecretStore, name: openbao` — ESO syncs it into a native Secret.
+
+# What Terraform owns (do not redeclare here)
 
 - The `cert-manager` and `external-dns` namespaces, and the `cloudflare-api-token` secret in
-  each. Created by `iac/hetzner/cluster`; redeclaring them causes field-manager conflicts.
+  each. (Cloudflare tokens are still secret-zero: external-dns and cert-manager consume them at
+  startup, before the ESO config layer; folding them into OpenBao is a deferred follow-up.)
+- The `openbao` namespace and the `openbao-init` secret (static seal key + admin password).
+- Created by `iac/hetzner/cluster`; redeclaring any of them causes field-manager conflicts.

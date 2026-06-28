@@ -1,0 +1,7 @@
+# External Secrets Operator namespace. Declared here so it exists before the operator
+# HelmRelease that targets it. The ESO controller ServiceAccount lives here and is the
+# identity OpenBao's Kubernetes auth role is bound to.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-secrets

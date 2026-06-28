@@ -4,7 +4,7 @@
 #
 # Lab sizing: single instance (no HA) on a 5Gi hcloud-volumes PVC. The operator creates an
 # `app` database owned by an `app` role and stores its credentials in the Secret `pg-app`
-# (dev namespace) — apps consume that for now; folds into Vault later. Bump `instances` to
+# (dev namespace) — apps consume that for now; candidate to source from OpenBao via ESO. Bump `instances` to
 # 2-3 for real HA (synchronous replicas) when an env needs it.
 #
 # Backups (WAL archiving / PITR to object storage) are deliberately NOT configured yet — see

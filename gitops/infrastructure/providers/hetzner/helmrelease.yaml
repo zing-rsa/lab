@@ -1,6 +1,6 @@
 # hcloud CSI driver: dynamic PersistentVolumes backed by Hetzner Cloud Volumes, and the
 # default StorageClass `hcloud-volumes` (reclaimPolicy Delete) that every stateful workload
-# binds (observability, CloudNativePG, Vault).
+# binds (observability, CloudNativePG, OpenBao).
 #
 # Provider-coupled but reconcilable once the cluster can schedule, so it lives here in gitops
 # rather than Terraform. The boundary is "must exist before Flux / has no k8s API" (CCM,

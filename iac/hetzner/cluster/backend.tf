@@ -14,6 +14,10 @@ terraform {
       source  = "fluxcd/flux"
       version = "~> 1.8"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 
   backend "s3" {

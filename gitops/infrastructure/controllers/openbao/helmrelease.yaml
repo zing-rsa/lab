@@ -1,0 +1,161 @@
+# OpenBao server: single-node integrated Raft storage, static-key auto-unseal, declarative
+# self-initialization. Pinned to the control-plane — the only stable, non-ephemeral nodes —
+# so a reschedule (which auto-unseals) is rare. Consumed via the External Secrets Operator, so
+# the agent injector is off.
+#
+# Auto-unseal: the `seal "static"` stanza reads a 32-byte key from BAO_SEAL_KEY, injected from
+# the Terraform-owned openbao-init secret. The server unseals itself on every start with no
+# human intervention (the tradeoff: the key sits beside the data; see MAINTENANCE.md).
+#
+# Self-init: the `initialize` stanza runs once on first start to configure everything ESO needs
+# — a kv-v2 engine at secret/, the Kubernetes auth method, the external-secrets read policy +
+# role, and a break-glass admin userpass account. Requires auto-unseal (above); the root token
+# is used internally and revoked, never returned.
+#
+# disableWait: with auto-unseal the pod normally reports Ready on its own, but disableWait stays
+# so a seal/init hiccup can never hang infra-controllers (wait:true) and cascade-block the whole
+# platform. OpenBao's health is decoupled from platform reconcile — ESO's ClusterSecretStore and
+# ExternalSecrets simply retry until it is up.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openbao
+  namespace: openbao
+spec:
+  interval: 1h
+  timeout: 10m
+  install:
+    disableWait: true
+    remediation:
+      retries: 3
+  upgrade:
+    disableWait: true
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: openbao
+      version: 0.28.4
+      sourceRef:
+        kind: HelmRepository
+        name: openbao
+        namespace: flux-system
+  values:
+    global:
+      tlsDisable: true
+    injector:
+      enabled: false
+    server:
+      # Inject the static seal key and admin password from the Terraform-owned secret-zero.
+      extraSecretEnvironmentVars:
+        - envName: BAO_SEAL_KEY
+          secretName: openbao-init
+          secretKey: seal-key
+        - envName: BAO_ADMIN_PASSWORD
+          secretName: openbao-init
+          secretKey: admin-password
+      ha:
+        enabled: true
+        replicas: 1
+        raft:
+          enabled: true
+          setNodeId: true
+          config: |
+            ui = true
+            listener "tcp" {
+              tls_disable = 1
+              address = "[::]:8200"
+              cluster_address = "[::]:8201"
+            }
+            storage "raft" {
+              path = "/openbao/data"
+            }
+            service_registration "kubernetes" {}
+
+            seal "static" {
+              current_key    = "env://BAO_SEAL_KEY"
+              current_key_id = "lab-static-1"
+            }
+
+            initialize "platform" {
+              request "enable-kv" {
+                operation = "update"
+                path      = "sys/mounts/secret"
+                data = {
+                  type = "kv"
+                  options = {
+                    version = "2"
+                  }
+                }
+              }
+              request "enable-kubernetes-auth" {
+                operation = "update"
+                path      = "sys/auth/kubernetes"
+                data = {
+                  type = "kubernetes"
+                }
+              }
+              request "configure-kubernetes-auth" {
+                operation = "update"
+                path      = "auth/kubernetes/config"
+                data = {
+                  kubernetes_host = "https://kubernetes.default.svc"
+                }
+              }
+              request "external-secrets-policy" {
+                operation = "update"
+                path      = "sys/policies/acl/external-secrets"
+                data = {
+                  policy = "path \"secret/data/*\" { capabilities = [\"read\"] }\npath \"secret/metadata/*\" { capabilities = [\"read\", \"list\"] }\n"
+                }
+              }
+              request "external-secrets-role" {
+                operation = "update"
+                path      = "auth/kubernetes/role/external-secrets"
+                data = {
+                  bound_service_account_names      = "external-secrets"
+                  bound_service_account_namespaces = "external-secrets"
+                  token_policies                   = "external-secrets"
+                  token_ttl                        = "1h"
+                }
+              }
+              request "enable-userpass" {
+                operation = "update"
+                path      = "sys/auth/userpass"
+                data = {
+                  type = "userpass"
+                }
+              }
+              request "admin-policy" {
+                operation = "update"
+                path      = "sys/policies/acl/admin"
+                data = {
+                  policy = "path \"*\" { capabilities = [\"create\", \"read\", \"update\", \"patch\", \"delete\", \"list\", \"sudo\"] }\n"
+                }
+              }
+              request "admin-user" {
+                operation = "update"
+                path      = "auth/userpass/users/admin"
+                data = {
+                  password       = "env://BAO_ADMIN_PASSWORD"
+                  token_policies = "admin"
+                }
+              }
+            }
+      dataStorage:
+        enabled: true
+        size: 1Gi
+        mountPath: /openbao/data
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
+      tolerations:
+        - key: CriticalAddonsOnly
+          operator: Exists
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 512Mi
+    ui:
+      enabled: true

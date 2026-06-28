@@ -10,3 +10,4 @@ resources:
   - http-redirect.yaml
   - observability.yaml
   - postgres
+  - external-secrets

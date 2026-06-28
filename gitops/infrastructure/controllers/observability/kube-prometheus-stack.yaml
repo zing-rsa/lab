@@ -79,7 +79,7 @@ spec:
       # Stateless: no PVC. Datasources/dashboards are provisioned as code — the Prometheus
       # datasource is wired by the chart; Loki and Tempo are added via additionalDataSources
       # below. The admin password is chart-generated into the secret
-      # kube-prometheus-stack-grafana — retrieve it with kubectl. Vault candidate once Vault lands.
+      # kube-prometheus-stack-grafana — retrieve it with kubectl. Candidate to source from OpenBao via ESO.
       persistence:
         enabled: false
       # 256Mi was too tight: this pod is Grafana PLUS the kps dashboard/datasource sidecars,

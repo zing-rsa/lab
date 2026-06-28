@@ -37,7 +37,7 @@ resource "kubernetes_secret" "hcloud" {
   }
 
   data = {
-    token = var.hcloud_token
+    token = var.lab_hcloud_token
   }
 
   type = "Opaque"
@@ -58,9 +58,17 @@ resource "kubernetes_namespace" "external_dns" {
     labels = { "app.kubernetes.io/managed-by" = "terraform-platform" }
   }
 }
+
+resource "kubernetes_namespace" "openbao" {
+  metadata {
+    name   = var.openbao_namespace
+    labels = { "app.kubernetes.io/managed-by" = "terraform-platform" }
+  }
+}
 #endregion
 
-# TODO: ideally we remove this requirement(move secrets management entirely to vault)
+# Cloudflare token stays secret-zero: cert-manager and external-dns consume it at controller
+# startup, before the ESO config layer. Folding it into OpenBao via ESO is a deferred follow-up.
 resource "kubernetes_secret" "cloudflare_cert_manager" {
   metadata {
     name      = "cloudflare-api-token"
@@ -76,6 +84,33 @@ resource "kubernetes_secret" "cloudflare_external_dns" {
     namespace = kubernetes_namespace.external_dns.metadata[0].name
   }
   data = { api-token = var.lab_cloudflare_api_token }
+  type = "Opaque"
+}
+
+# OpenBao secret-zero. The static-seal auto-unseal key (32-byte AES-256) and the admin
+# userpass password are generated here and consumed by the gitops-managed OpenBao server
+# (env-injected from this secret). Generating them in Terraform keeps the cluster buildable
+# from scratch with no manual key handling; they live encrypted in remote state, like the
+# other secret-zero. Anyone with both this key and the Raft volume can decrypt OpenBao, so
+# the security tradeoff vs a KMS-backed seal is deliberate (see MAINTENANCE.md).
+resource "random_bytes" "openbao_seal" {
+  length = 32
+}
+
+resource "random_password" "openbao_admin" {
+  length  = 24
+  special = false
+}
+
+resource "kubernetes_secret" "openbao_init" {
+  metadata {
+    name      = "openbao-init"
+    namespace = kubernetes_namespace.openbao.metadata[0].name
+  }
+  data = {
+    seal-key       = random_bytes.openbao_seal.base64
+    admin-password = random_password.openbao_admin.result
+  }
   type = "Opaque"
 }
 

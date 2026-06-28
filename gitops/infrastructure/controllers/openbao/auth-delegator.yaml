@@ -1,0 +1,15 @@
+# OpenBao's Kubernetes auth method validates a client's ServiceAccount token by calling the
+# TokenReview API with OpenBao's own pod token. That requires system:auth-delegator. The
+# subject is the chart's server ServiceAccount (release name "openbao" in the openbao namespace).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: openbao-auth-delegator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: openbao
+    namespace: openbao
