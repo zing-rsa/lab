@@ -6,7 +6,8 @@ Infra and gitops setup I use for my personal deployments
 
 1. AWS profile to use for s3 backend
 2. `TF_VAR_lab_flux_ssh_private_key` - the private key for the keypair used for flux to deploy to github
-    - the corresponding public key must be registered on the repos you want to monitor
+    - the corresponding public key must be registered as an account-level SSH key on the GitHub
+      user (Settings → SSH and GPG keys), giving Flux access to every repo that user can read
 3. `TF_VAR_hcloud_token` - Hetzner project token, for tf changes
 4. A Cloudflare API token (Zone:Read + DNS:Edit), for external-dns and cert-manager
     - not a Terraform var: seeded into OpenBao after bootstrap (`bao kv put secret/cloudflare

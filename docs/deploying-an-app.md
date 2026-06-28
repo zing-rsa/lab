@@ -19,8 +19,9 @@ dev tracks commits (continuous); uat/prod track released versions.
    pins that SHA into `deploy/overlays/dev`; Flux rolls it out to `dev`.
 3. Cut a release: publish a GitHub Release `vX.Y.Z`. CI builds `ghcr.io/<owner>/<repo>:vX.Y.Z`
    and deploys it to `uat`.
-4. Promote to prod: run the workflow manually (workflow_dispatch) with `env=prod`, `version=vX.Y.Z`.
-5. Rollback: the same manual run with an older version.
+4. Promote to prod: run the `promote` workflow manually (workflow_dispatch) with `env=prod`,
+   `version=vX.Y.Z`.
+5. Rollback: the same `promote` run with an older version.
 
 ## What your app repo must contain
 
@@ -117,7 +118,12 @@ spec:
           port: 80
 ```
 
-### CI/CD caller workflow (`.github/workflows/ci.yml` in your app repo)
+### Caller workflows (in your app repo)
+
+Two files, split by intent. `ci.yml` covers everything automatic and build-driven; `promote.yml`
+is the deliberate, build-free prod step (it re-pins an existing image, so it never builds).
+
+`.github/workflows/ci.yml` — PR builds, dev on every merge, uat on every Release:
 
 ```yaml
 name: ci
@@ -127,15 +133,10 @@ on:
     branches: [main]
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      env: { description: "uat or prod", required: true }
-      version: { description: "image tag to deploy, e.g. v1.0.0", required: true }
 
 jobs:
   # PR, merge to main, and a published release all build the image.
   build:
-    if: github.event_name != 'workflow_dispatch'
     permissions: { contents: read, packages: write }
     uses: <owner>/lab/.github/workflows/build.yml@main
 
@@ -154,18 +155,34 @@ jobs:
     permissions: { contents: write }
     uses: <owner>/lab/.github/workflows/deploy.yml@main
     with: { env: uat, tag: ${{ github.event.release.tag_name }} }
+```
 
-  # Manual: promote a version to prod, or roll any env back to an older version.
-  deploy-manual:
-    if: github.event_name == 'workflow_dispatch'
+`.github/workflows/promote.yml` — manual promote to prod, or roll any env back to an older
+version. No build: it deploys an image tag that already exists in GHCR.
+
+```yaml
+name: promote
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Target env (prod, or uat/dev to roll back)"
+        required: true
+        type: choice
+        default: prod
+        options: [prod, uat, dev]
+      version: { description: "Existing image tag to deploy, e.g. v1.0.0", required: true }
+
+jobs:
+  deploy:
     permissions: { contents: write }
     uses: <owner>/lab/.github/workflows/deploy.yml@main
     with: { env: ${{ inputs.env }}, tag: ${{ inputs.version }} }
 ```
 
 PR builds only; merge to `main` builds and deploys to dev; publishing a Release builds the
-versioned image and deploys it to uat; the manual run promotes a version to prod or rolls back.
-Prod is never reached automatically — it is always a deliberate manual run.
+versioned image and deploys it to uat. Prod is never reached by `ci.yml` — it is always a
+deliberate `promote` run.
 
 ## Onboarding in the lab repo (one-time per app)
 
@@ -183,7 +200,7 @@ spec:
   interval: 1m
   ref: { branch: main }
   url: ssh://git@github.com/<owner>/myapp.git
-  secretRef: { name: myapp-deploy-key }   # omit for a public repo
+  secretRef: { name: flux-system }   # account-scoped key, shared by all apps; omit for a public repo
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -203,16 +220,13 @@ Then add `- <app>.yaml` to `gitops/apps/registrations/kustomization.yaml`.
 
 ### 2. Give Flux read access (private repos only)
 
-Create a read-only deploy key on the app repo, then create the secret Flux references:
+Nothing to do per app. Flux authenticates to GitHub with an account-scoped SSH key registered on
+the GitHub user (Settings → SSH and GPG keys), so it can read every repo that user can. The key is
+the one created during cluster bootstrap, stored in the `flux-system` secret in the `flux-system`
+namespace, which every app `GitRepository` reuses via `secretRef: { name: flux-system }`.
 
-```sh
-flux create secret git myapp-deploy-key \
-  --url=ssh://git@github.com/<owner>/myapp.git \
-  --private-key-file=./myapp-flux-key
-```
-
-(For a fully declarative alternative, seed the private key into OpenBao at
-`secret/flux/myapp-deploy-key` and render the `flux-system` secret with an ExternalSecret.)
+The account key is registered once and grants read/write to all of the user's repos — broader than
+a per-repo read-only deploy key, traded for not managing a key per app.
 
 ### 3. Seed the GHCR pull token (one-time for the whole cluster, not per app)
 
@@ -305,9 +319,9 @@ credentials.
 - dev is continuous: every merge to `main` deploys that commit's SHA, no action needed.
 - To cut a version, publish a **GitHub Release** with tag `vX.Y.Z` (the Release creates the git
   tag). CI builds `ghcr.io/<owner>/<app>:vX.Y.Z` and deploys it to **uat** automatically.
-- To promote to **prod**, run the `ci` workflow via "Run workflow" (workflow_dispatch) with
+- To promote to **prod**, run the `promote` workflow via "Run workflow" (workflow_dispatch) with
   `env=prod` and `version=vX.Y.Z`. Prod is always this deliberate manual step.
-- **Rollback** is the same manual run with an older version (e.g. `env=prod`, `version=v0.9.0`).
+- **Rollback** is the same `promote` run with an older version (e.g. `env=prod`, `version=v0.9.0`).
 
 Each deploy pins the exact image tag into the env overlay and commits; Flux rolls it out. Because
 the version tag is immutable in GHCR, promoting and rolling back always ship the identical image

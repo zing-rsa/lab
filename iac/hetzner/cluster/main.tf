@@ -19,7 +19,7 @@ provider "flux" {
     url = "ssh://git@github.com/${var.github_owner}/${var.github_repository}.git"
     ssh = {
       username    = "git"
-      # NOTE: created manually(ssh keygen) and registered manually as a repository deploy key on the repo
+      # NOTE: created manually(ssh keygen) and registered manually as an account-level SSH key on the GitHub user
       private_key = var.lab_flux_ssh_private_key
     }
   }
