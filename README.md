@@ -123,32 +123,22 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 5. Core k8s via GitOps (`gitops/`)  (scaffolded, pending first reconcile)
     - hcloud CSI driver (`infrastructure/providers/hetzner/`) - default StorageClass
     - Gateway API ingress (Envoy Gateway)
+    - Secrets
+        - OpenBao (single-node Raft, static-key auto-unseal, declarative self-init) +
+        External Secrets Operator syncing OpenBao paths into k8s Secrets
+        - Reconciles before the DNS/cert controllers: external-dns and cert-manager source the
+        Cloudflare token from OpenBao via ESO, so it must be seeded (`bao kv put secret/cloudflare
+        api-token=<token>`) for them to come up
     - external-dns (Cloudflare)
     - cert-manager (DNS-01 wildcards)
-6. Secrets
-    - OpenBao (single-node Raft, static-key auto-unseal, declarative self-init) +
-      External Secrets Operator syncing OpenBao paths into k8s Secrets
-    - Reconciles before the DNS/cert controllers: external-dns and cert-manager source the
-      Cloudflare token from OpenBao via ESO, so it must be seeded (`bao kv put secret/cloudflare
-      api-token=<token>`) for them to come up
 7. Observability
     - Grafana LGTM stack
 8. DB
     - CloudnativePg
+
 9. Hello world?
 10. CI/CD
 11. Application?
-
-# Process followed:
-
-1. Create an account on AWS
-    - create an IAM user and use this going forward
-2. Create a bootstrapping terraform project
-    - used as the initial bootstrapping setup to create s3+dynamo buckets for shared state.
-    - creates iac role (to be assumed by terraform in future)
-3. Execute the bootstrapping tf project
-    - S3 and Dynamo state setup!
-    - iac role created!
 
 # Known Limitations: 
 - Control plane node 1 is special right now

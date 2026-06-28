@@ -354,10 +354,10 @@ Yearly
   (`gitops/infrastructure/configs/postgres/`), applied after the operator is Ready.
 - Configured: 2026-06-18
 - Check by: 2026-07-18 (monthly)
-- Purpose: per-env in-cluster Postgres (one Cluster per env namespace). Currently `dev` only —
-  a single instance on a 5Gi `hcloud-volumes` PVC, with `app` database + `app` role and
-  credentials in the Secret `pg-app` (dev). PodMonitor enabled so kube-prometheus-stack scrapes
-  DB metrics. uat/prod are added by copying `configs/postgres/dev.yaml`.
+- Purpose: per-env in-cluster Postgres (one Cluster per env namespace) — `dev`, `uat`, `prod`,
+  each a single instance on a 5Gi `hcloud-volumes` PVC, with an `app` database + `app` role and
+  credentials in the Secret `pg-app` (per namespace). PodMonitor enabled so kube-prometheus-stack
+  scrapes DB metrics. prod is the env to bump `instances` for HA and to wire backups first.
 - Runbook: compare the chart against https://github.com/cloudnative-pg/charts/releases and the
   operator/Postgres support matrix at https://cloudnative-pg.io. Bump the HelmRelease `version`,
   commit to `main`; Flux reconciles. Postgres minor bumps: edit `imageName` in the Cluster CR
@@ -430,9 +430,12 @@ Yearly
   holds nothing you need (its Raft data is destroyed). Ensure the corrected config is on `main` and
   reconciled first, then: `flux suspend hr openbao -n openbao` ->
   `kubectl -n openbao scale statefulset openbao --replicas=0` -> (wait for the pod to terminate) ->
-  `kubectl -n openbao delete pvc data-openbao-0` -> `flux resume hr openbao -n openbao`. Flux
-  recreates the pod on a fresh volume; it auto-unseals and re-runs self-init. Confirm with
-  `bao login -method=userpass username=admin`. (Confirm the PVC name first: `kubectl -n openbao get pvc`.)
+  `kubectl -n openbao delete pvc data-openbao-0` -> `kubectl -n openbao scale statefulset openbao
+  --replicas=1` -> `flux resume hr openbao -n openbao`. The explicit scale back to 1 is what
+  recreates the pod (the HelmRelease has no drift detection, so resume alone will not — Helm sees
+  no change). The StatefulSet provisions a fresh `data-openbao-0`; OpenBao auto-unseals and re-runs
+  self-init. Confirm with `bao login -method=userpass username=admin`. (Confirm the PVC name first:
+  `kubectl -n openbao get pvc`.)
 - Seal-key rotation runbook: generate a new key, set the old as `previous_key`/`previous_key_id`
   and the new as `current_key`/`current_key_id` in the seal stanza, restart so OpenBao rewraps,
   then drop the previous key. With the key sourced from Terraform, rotate by adding a second

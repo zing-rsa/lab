@@ -1,0 +1,22 @@
+# Prod Postgres. Same per-env model as dev.yaml. Single instance for now to match the lab
+# sizing; prod is the env to bump `instances` to 2-3 (synchronous replicas) for real HA, and
+# the first place WAL archiving / PITR backups should be wired (deferred — see MAINTENANCE.md).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: prod
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.6
+  storage:
+    size: 5Gi
+    storageClass: hcloud-volumes
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  monitoring:
+    enablePodMonitor: true

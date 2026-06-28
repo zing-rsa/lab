@@ -1,0 +1,21 @@
+# UAT Postgres. Same per-env model as dev.yaml (see it for the full rationale): one Cluster per
+# env namespace, single instance on hcloud-volumes, an `app` db/role with creds in Secret `pg-app`.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: uat
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.6
+  storage:
+    size: 5Gi
+    storageClass: hcloud-volumes
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  monitoring:
+    enablePodMonitor: true
