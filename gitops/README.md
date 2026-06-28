@@ -16,32 +16,39 @@ manages it: on another cloud you swap the `providers/` folder and nothing else m
   edit by hand.
 - `kustomization.yaml` - explicit root. Surfaces only flux-system and the two Kustomization
   CR files below, so Flux does not recursively double-apply everything under gitops/.
-- `infrastructure.yaml` - three Flux Kustomizations, `infra-providers` then `infra-controllers`
-  then `infra-configs` (dependsOn + wait), pointing at the dirs under `infrastructure/`.
+- `infrastructure.yaml` - four Flux Kustomizations, `infra-providers` -> `infra-secrets` ->
+  `infra-controllers` -> `infra-configs` (dependsOn + wait), pointing at the dirs under
+  `infrastructure/`.
 - `apps.yaml` - the `apps` Flux Kustomization (dependsOn infra-configs), pointing at `apps/`.
 - `infrastructure/providers/hetzner/` - the cloud-coupled, reconcilable glue: the hcloud CSI
   driver (HelmRelease + HelmRepository). Supplies the default StorageClass; reconciles first
   because stateful workloads depend on it. The one provider-locked folder, kept isolated.
+- `infrastructure/secrets/` - the secrets FOUNDATION, reconciled before the controllers that
+  consume from it: `openbao/` (the OpenBao server) and `external-secrets/` (the ESO operator
+  plus its `ClusterSecretStore`). It holds no consumer secrets — those live with their consumers
+  (below) — so it reaches Ready on its own once OpenBao is up. external-secrets declares its own
+  namespace; openbao's is Terraform-owned. OpenBao is pinned to the control-plane and static-key
+  auto-unseals and self-initializes (see MAINTENANCE.md). This layer is `wait: true`, so ESO and
+  the store are up before `infra-controllers` runs; OpenBao being up is on the bootstrap critical
+  path via the store.
 - `infrastructure/controllers/` - operators as HelmReleases: Envoy Gateway, cert-manager,
   external-dns, `observability/` (kube-prometheus-stack for metrics/alerting/Grafana, plus
-  Loki for logs, Tempo for traces and Alloy as the DaemonSet collector), `cnpg/`, `openbao/`
-  and `external-secrets/`. The observability, cnpg and external-secrets dirs also declare their
-  own namespace so it exists before their HelmReleases (openbao's is Terraform-owned). OpenBao
-  is pinned to the control-plane; it static-key auto-unseals and self-initializes (see
-  MAINTENANCE.md), and its HelmRelease uses disableWait so a seal/init hiccup cannot block the
-  controllers layer.
+  Loki for logs, Tempo for traces and Alloy as the DaemonSet collector) and `cnpg/`. The
+  observability and cnpg dirs also declare their own namespace so it exists before their
+  HelmReleases. cert-manager and external-dns each declare their own `cloudflare-secret.yaml`
+  ExternalSecret (synced from OpenBao by ESO) right next to the consumer, like an app does.
 - `infrastructure/configs/` - the CRs those operators own: env namespaces, Let's Encrypt
-  ClusterIssuers, the shared Gateway, the per-env wildcard Certificates, the Grafana
-  HTTPRoute (`observability.yaml`), and the ESO `ClusterSecretStore` (`external-secrets/`)
-  backing ExternalSecrets with OpenBao.
+  ClusterIssuers, the shared Gateway, the per-env wildcard Certificates, and the Grafana
+  HTTPRoute (`observability.yaml`).
 - `apps/` - workloads (empty for now).
 
 # Reconcile order
 
-flux-system (root) -> infra-providers (CSI / default StorageClass) -> infra-controllers
-(waits until HelmReleases Ready) -> infra-configs -> apps. The waits matter: controllers
-with PVCs need the StorageClass, and configs apply CRs (ClusterIssuer, Gateway, Certificate)
-whose CRDs are installed by the controllers.
+flux-system (root) -> infra-providers (CSI / default StorageClass) -> infra-secrets (OpenBao +
+ESO + ClusterSecretStore) -> infra-controllers (waits until HelmReleases Ready) -> infra-configs
+-> apps. The waits matter: stateful workloads need the StorageClass; ESO + the store must be up
+before any controller's ExternalSecret can sync; and configs apply CRs (ClusterIssuer, Gateway,
+Certificate) whose CRDs are installed by the controllers.
 
 # Ingress / DNS / certs model
 
@@ -69,14 +76,19 @@ the providers folder would leak provider coupling into the portable tree.
 - OpenBao is the source of truth for application/platform secrets. It static-key auto-unseals
   and self-initializes on first start (kv-v2 engine at `secret/`, Kubernetes auth, the ESO read
   policy + role, a break-glass admin); see MAINTENANCE.md.
-- The `external-secrets/` ClusterSecretStore (`openbao`) lets any namespace pull from OpenBao:
-  write a secret (`bao kv put secret/<path> key=value`) then create an `ExternalSecret`
+- The `secrets/external-secrets/` ClusterSecretStore (`openbao`) lets any namespace pull from
+  OpenBao: write a secret (`bao kv put secret/<path> key=value`) then create an `ExternalSecret`
   referencing `kind: ClusterSecretStore, name: openbao` — ESO syncs it into a native Secret.
+- The Cloudflare token is the first such secret: seed it once with `bao kv put secret/cloudflare
+  api-token=<token>`. The consuming ExternalSecrets sit with their consumers
+  (`controllers/external-dns/cloudflare-secret.yaml` and `controllers/cert-manager/cloudflare-secret.yaml`);
+  ESO syncs each into a `cloudflare-api-token` secret. external-dns reads it at startup, so until
+  the token is seeded that pod stays pending (no deadlock — ESO is already up from infra-secrets).
 
 # What Terraform owns (do not redeclare here)
 
-- The `cert-manager` and `external-dns` namespaces, and the `cloudflare-api-token` secret in
-  each. (Cloudflare tokens are still secret-zero: external-dns and cert-manager consume them at
-  startup, before the ESO config layer; folding them into OpenBao is a deferred follow-up.)
-- The `openbao` namespace and the `openbao-init` secret (static seal key + admin password).
-- Created by `iac/hetzner/cluster`; redeclaring any of them causes field-manager conflicts.
+- The `openbao` namespace and the `openbao-init` secret (static seal key + admin password). The
+  namespace must exist before the secret, so Terraform creates it; the OpenBao chart deploys into it.
+- Created by `iac/hetzner/cluster`; redeclaring it here causes field-manager conflicts. (The
+  cert-manager and external-dns namespaces are NOT Terraform-owned — each controller declares its
+  own `namespace.yaml`, like external-secrets/observability/cnpg.)

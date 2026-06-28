@@ -1,0 +1,6 @@
+# cert-manager namespace. Declared here so it exists before the cert-manager HelmRelease and the
+# cloudflare-secret ExternalSecret that target it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cert-manager

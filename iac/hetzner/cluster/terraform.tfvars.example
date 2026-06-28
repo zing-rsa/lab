@@ -1,7 +1,9 @@
 # Secrets/credentials are supplied via the environment, not a file:
 #   export TF_VAR_hcloud_token=<hcloud-api-token>
-#   export TF_VAR_lab_cloudflare_api_token=<cloudflare-token: Zone:Read + DNS:Edit>
 #   export TF_VAR_lab_flux_ssh_private_key="$(cat ~/.ssh/flux-lab-deploy)"
+#
+# The Cloudflare token is NOT a Terraform var — it is seeded into OpenBao out of band
+# (bao kv put secret/cloudflare api-token=<token>) and synced by ESO. See README.
 #
 # No GitHub PAT. Flux authenticates with an SSH deploy key registered on the repo out of
 # band (see README); TF_VAR_lab_flux_ssh_private_key holds its private half.
@@ -13,8 +15,6 @@
 # github_owner           = "zing-rsa"
 # github_repository      = "lab"
 # flux_path              = "gitops"
-# cert_manager_namespace = "cert-manager"
-# external_dns_namespace = "external-dns"
 # location               = "nbg1"
 # image                    = "ubuntu-24.04"
 # autoscaler_chart_version = "9.57.0"

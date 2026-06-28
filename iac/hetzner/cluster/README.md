@@ -14,7 +14,10 @@ Hetzner-specific Kubernetes bootstrap - exists primarily to provision what is ne
       Pinned to the control plane because it should not orchestrate the workers from a worker. 
 - Bootstrap secrets (secret-zero)
     - the hcloud token (`kube-system`)
-    - the Cloudflare token (in the cert-manager and external-dns namespaces). TODO: try move these
+    - the `openbao-init` secret (static seal key + admin password) in the `openbao` namespace
+      (the only namespace Terraform creates — it must exist before this secret)
+    - the Cloudflare token is NOT here — it lives in OpenBao, seeded out of band and synced by
+      ESO into the cert-manager and external-dns namespaces (which Flux owns)
 - Flux
     - bootstrapped here. From this point on, `gitops/` is reconciled by Flux and changes
       are made by committing to `main`.
@@ -28,5 +31,4 @@ Hetzner-specific Kubernetes bootstrap - exists primarily to provision what is ne
 - The Flux deploy key mentioned above
 - Env vars:
     - `TF_VAR_lab_hcloud_token` - Hetzner API token
-    - `TF_VAR_lab_cloudflare_api_token` - Cloudflare token (Zone:Read + DNS:Edit)
     - `TF_VAR_lab_flux_ssh_private_key` - the Flux deploy key's private half (PEM)

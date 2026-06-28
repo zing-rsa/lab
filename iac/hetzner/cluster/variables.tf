@@ -46,24 +46,6 @@ variable "lab_flux_ssh_private_key" {
   sensitive   = true
 }
 
-variable "lab_cloudflare_api_token" {
-  description = "Cloudflare API token (Zone:Read + DNS:Edit, scoped to the zone). Bootstrap secret-zero for external-dns and cert-manager (consumed at controller startup, before the ESO layer). Supply via TF_VAR_lab_cloudflare_api_token."
-  type        = string
-  sensitive   = true
-}
-
-variable "cert_manager_namespace" {
-  description = "Namespace cert-manager runs in; the cloudflare token secret is created here for it to consume."
-  type        = string
-  default     = "cert-manager"
-}
-
-variable "external_dns_namespace" {
-  description = "Namespace external-dns runs in; the cloudflare token secret is created here for it to consume."
-  type        = string
-  default     = "external-dns"
-}
-
 variable "openbao_namespace" {
   description = "Namespace OpenBao runs in; the openbao-init secret (static seal key + admin password) is created here for it to consume."
   type        = string

@@ -8,8 +8,9 @@ Infra and gitops setup I use for my personal deployments
 2. `TF_VAR_lab_flux_ssh_private_key` - the private key for the keypair used for flux to deploy to github
     - the corresponding public key must be registered on the repos you want to monitor
 3. `TF_VAR_hcloud_token` - Hetzner project token, for tf changes
-4. `TF_VAR_lab_cloudflare_api_token` - cloudflare DNS management token
-    - ideally this will move in future
+4. A Cloudflare API token (Zone:Read + DNS:Edit), for external-dns and cert-manager
+    - not a Terraform var: seeded into OpenBao after bootstrap (`bao kv put secret/cloudflare
+      api-token=<token>`) and synced into the cluster by ESO
 
 # Usage: 
 
@@ -117,18 +118,19 @@ Create an pseudo enterprise grade hosting setup for various apps and services th
 4. Platform bootstrap (done) (`iac/hetzner/cluster`):
     - Hetzner CCM (the pre-Flux schedule-unblocker)
     - Autoscaler - manages he scaling of the worker nodes(min: 1)
-    - Bootstrap secrets (hcloud token, Cloudflare token)
+    - Bootstrap secrets (hcloud token, openbao-init)
     - Flux bootstrapped from Terraform - the Terraform -> GitOps handoff
 5. Core k8s via GitOps (`gitops/`)  (scaffolded, pending first reconcile)
     - hcloud CSI driver (`infrastructure/providers/hetzner/`) - default StorageClass
     - Gateway API ingress (Envoy Gateway)
     - external-dns (Cloudflare)
     - cert-manager (DNS-01 wildcards)
-
-
 6. Secrets
     - OpenBao (single-node Raft, static-key auto-unseal, declarative self-init) +
       External Secrets Operator syncing OpenBao paths into k8s Secrets
+    - Reconciles before the DNS/cert controllers: external-dns and cert-manager source the
+      Cloudflare token from OpenBao via ESO, so it must be seeded (`bao kv put secret/cloudflare
+      api-token=<token>`) for them to come up
 7. Observability
     - Grafana LGTM stack
 8. DB

@@ -1,7 +1,7 @@
 # Let's Encrypt issuers, both DNS-01 via Cloudflare (required for wildcard certs; HTTP-01
 # cannot issue wildcards). The apiTokenSecretRef points at the cloudflare-api-token secret
-# Terraform created in the cert-manager namespace — for a ClusterIssuer, cert-manager reads
-# referenced secrets from its own namespace (cert-manager), not the certificate's namespace.
+# ESO syncs from OpenBao into the cert-manager namespace — for a ClusterIssuer, cert-manager
+# reads referenced secrets from its own namespace (cert-manager), not the certificate's namespace.
 #
 # Start issuing against staging to dodge Let's Encrypt's tight prod rate limits while
 # wiring things up, then switch the Certificates' issuerRef to letsencrypt-prod.

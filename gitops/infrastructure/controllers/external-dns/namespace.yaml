@@ -1,0 +1,6 @@
+# external-dns namespace. Declared here so it exists before the external-dns HelmRelease and the
+# cloudflare-secret ExternalSecret that target it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-dns

@@ -1,4 +1,4 @@
-# cert-manager. Deploys into the Terraform-owned cert-manager namespace. CRDs are
+# cert-manager. Deploys into the cert-manager namespace (declared in namespace.yaml). CRDs are
 # installed by the chart itself (crds.enabled) rather than via Helm's crds/ dir.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease

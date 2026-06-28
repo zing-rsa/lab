@@ -1,7 +1,9 @@
-# Namespace is NOT declared here: Terraform (iac/hetzner/cluster) owns the
-# cert-manager namespace and pre-creates the cloudflare-api-token secret in it.
+# namespace.yaml declares the cert-manager namespace so it exists before the HelmRelease and the
+# cloudflare-secret ExternalSecret. cloudflare-secret.yaml is the token ESO syncs from OpenBao.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - namespace.yaml
   - helmrepository.yaml
   - helmrelease.yaml
+  - cloudflare-secret.yaml

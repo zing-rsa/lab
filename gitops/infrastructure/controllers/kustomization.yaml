@@ -6,5 +6,3 @@ resources:
   - external-dns
   - observability
   - cnpg
-  - openbao
-  - external-secrets

@@ -1,5 +1,5 @@
 # Platform add-ons, split into Flux Kustomizations so ordering is explicit:
-#   providers -> controllers -> configs
+#   providers -> secrets -> controllers -> configs
 # infra-providers installs the cloud-coupled, reconcilable glue (the hcloud CSI driver) and
 # waits (wait: true) — it supplies the default StorageClass that stateful controllers/configs
 # bind, so it must be Ready first. (CCM, secret-zero and Flux itself stay in Terraform; they
@@ -20,6 +20,35 @@ spec:
     kind: GitRepository
     name: flux-system
 ---
+# infra-secrets is the secrets FOUNDATION: OpenBao + the External Secrets Operator + the ESO
+# ClusterSecretStore. It runs before infra-controllers (wait: true) so ESO can already sync
+# secrets out of OpenBao by the time any controller (or app) reconciles. It holds no consumer
+# secrets itself, so it reaches Ready on its own once OpenBao is up — no manual seed gates it.
+#
+# Individual secrets live with their consumers (the Cloudflare token ExternalSecrets sit in
+# controllers/external-dns and controllers/cert-manager), like an app declares its own. A
+# consumer that reads a not-yet-seeded secret at startup (external-dns) stays pending until the
+# token is seeded (bao kv put secret/cloudflare api-token=<token>) — no deadlock, ESO is already
+# up from this layer. That seed is the one accepted manual step of a from-scratch build (see
+# MAINTENANCE.md); OpenBao being up is still on the critical path via the ClusterSecretStore.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-secrets
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-providers
+  interval: 1h
+  retryInterval: 1m
+  timeout: 10m
+  path: ./gitops/infrastructure/secrets
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
 # infra-controllers installs the operators (Envoy Gateway, cert-manager, external-dns, …)
 # and waits (wait: true) until their HelmReleases are Ready. Only then does infra-configs
 # apply the CRs those operators own (ClusterIssuer, Gateway, Certificate) — otherwise
@@ -31,7 +60,7 @@ metadata:
   namespace: flux-system
 spec:
   dependsOn:
-    - name: infra-providers
+    - name: infra-secrets
   interval: 1h
   retryInterval: 1m
   # 20m (not 10m): kube-prometheus-stack's first install pulls large CRDs and several

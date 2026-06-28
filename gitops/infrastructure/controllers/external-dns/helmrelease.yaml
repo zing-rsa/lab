@@ -3,9 +3,10 @@
 # LoadBalancer address. The chart auto-grants gateway.networking.k8s.io RBAC because
 # 'gateway-httproute' is in sources.
 #
-# Auth: CF_API_TOKEN is read from the cloudflare-api-token secret that Terraform
-# pre-creates in this namespace (key: api-token). policy=sync lets it delete stale
-# records; txtOwnerId scopes ownership TXT records to this cluster.
+# Auth: CF_API_TOKEN is read from the cloudflare-api-token secret (key: api-token) that ESO
+# syncs from OpenBao via the ExternalSecret in cloudflare-secret.yaml (this folder). The pod
+# stays pending until that secret exists. policy=sync lets it delete stale records; txtOwnerId
+# scopes ownership TXT records to this cluster.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

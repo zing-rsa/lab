@@ -45,20 +45,6 @@ resource "kubernetes_secret" "hcloud" {
 
 #region NAMESPACES
 
-resource "kubernetes_namespace" "cert_manager" {
-  metadata {
-    name   = var.cert_manager_namespace
-    labels = { "app.kubernetes.io/managed-by" = "terraform-platform" }
-  }
-}
-
-resource "kubernetes_namespace" "external_dns" {
-  metadata {
-    name   = var.external_dns_namespace
-    labels = { "app.kubernetes.io/managed-by" = "terraform-platform" }
-  }
-}
-
 resource "kubernetes_namespace" "openbao" {
   metadata {
     name   = var.openbao_namespace
@@ -66,26 +52,6 @@ resource "kubernetes_namespace" "openbao" {
   }
 }
 #endregion
-
-# Cloudflare token stays secret-zero: cert-manager and external-dns consume it at controller
-# startup, before the ESO config layer. Folding it into OpenBao via ESO is a deferred follow-up.
-resource "kubernetes_secret" "cloudflare_cert_manager" {
-  metadata {
-    name      = "cloudflare-api-token"
-    namespace = kubernetes_namespace.cert_manager.metadata[0].name
-  }
-  data = { api-token = var.lab_cloudflare_api_token }
-  type = "Opaque"
-}
-
-resource "kubernetes_secret" "cloudflare_external_dns" {
-  metadata {
-    name      = "cloudflare-api-token"
-    namespace = kubernetes_namespace.external_dns.metadata[0].name
-  }
-  data = { api-token = var.lab_cloudflare_api_token }
-  type = "Opaque"
-}
 
 # OpenBao secret-zero. The static-seal auto-unseal key (32-byte AES-256) and the admin
 # userpass password are generated here and consumed by the gitops-managed OpenBao server
