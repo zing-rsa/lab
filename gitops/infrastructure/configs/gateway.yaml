@@ -50,10 +50,43 @@ spec:
           selector:
             matchLabels:
               env: dev
+    # Bare env-root (dev.zingdev.xyz) for a site that lives at the root rather than a subdomain.
+    # The wildcard listener above does not match the bare host, so it needs its own listener.
+    - name: dev-apex-https
+      protocol: HTTPS
+      port: 443
+      hostname: "dev.zingdev.xyz"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: wildcard-dev-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              env: dev
     - name: uat-https
       protocol: HTTPS
       port: 443
       hostname: "*.uat.zingdev.xyz"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: wildcard-uat-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              env: uat
+    # Bare env-root (uat.zingdev.xyz), same reasoning as dev-apex-https.
+    - name: uat-apex-https
+      protocol: HTTPS
+      port: 443
+      hostname: "uat.zingdev.xyz"
       tls:
         mode: Terminate
         certificateRefs:

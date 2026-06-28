@@ -314,6 +314,46 @@ Apps share one CloudNativePG cluster per env (`pg`); each app gets its own datab
 Your app then connects to host `pg-rw.<env>.svc`, database `myapp`, using the `myapp-db`
 credentials.
 
+## Database migrations
+
+Run schema migrations as an `initContainer` on the app Deployment, using the **same image** as the
+app. The kustomize `images:` transformer rewrites every reference to the app image — including the
+initContainer — so the migration always matches the deployed build. The app container only starts
+after the migration exits 0, so a failed migration leaves the new pod in Init and the previous
+ReplicaSet keeps serving — a broken migration never goes live.
+
+```yaml
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: migrate
+          image: ghcr.io/<owner>/myapp
+          command: ["<migrate cmd>"]
+          envFrom:
+            - secretRef: { name: myapp-app }   # same DB creds / DATABASE_URL as the app
+      containers:
+        - name: myapp
+          image: ghcr.io/<owner>/myapp
+          # ...
+```
+
+Two requirements:
+
+- The migration tool must be **idempotent and take a lock** (it no-ops when the schema is current
+  and serializes concurrent runs). Then extra replicas and pod restarts are safe.
+- The migrator and migration files must exist **in the runtime image**. A minimal/standalone
+  runtime image often omits dev tooling and source, so bundle a self-contained migrator at build
+  time and copy it plus the migration files into the final stage. Example (Drizzle + a Next.js
+  standalone image): `bun build ./src/lib/db/migrate.ts --target node --outfile migrate.mjs` in the
+  build stage, then `COPY` `migrate.mjs` and the `drizzle/` folder into the runner; the
+  initContainer runs `node migrate.mjs`.
+
+For long-running or data-backfill migrations that should not gate pod readiness, use a Kubernetes
+`Job` rendered into the overlay (named per image tag, with `ttlSecondsAfterFinished`) instead of an
+initContainer. This adds ordering and cleanup concerns, so prefer the initContainer until a
+migration actually needs it.
+
 ## Releasing and promotion
 
 - dev is continuous: every merge to `main` deploys that commit's SHA, no action needed.

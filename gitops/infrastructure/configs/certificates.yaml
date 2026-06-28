@@ -1,8 +1,9 @@
 # One wildcard cert per environment, issued by cert-manager via DNS-01. Secrets are
 # written into envoy-gateway-system so the shared Gateway's listeners can reference them
-# directly. dev/uat are wildcard-only (*.dev, *.uat). prod covers the apex wildcard
-# *.zingdev.xyz AND the bare apex zingdev.xyz (a wildcard does not match the bare apex,
-# so it must be listed explicitly) — this is what lets a site live at zingdev.xyz.
+# directly. dev/uat/prod each cover their wildcard AND the bare env-root (a wildcard does
+# not match the bare host, so it must be listed explicitly) — this is what lets a site live
+# at the env root: dev.zingdev.xyz, uat.zingdev.xyz, and the apex zingdev.xyz. infra is
+# wildcard-only.
 #
 # Issuing against letsencrypt-prod (validated first on staging). To roll back to staging,
 # switch issuerRef.name and delete the secrets so they re-issue.
@@ -19,6 +20,7 @@ spec:
   commonName: "*.dev.zingdev.xyz"
   dnsNames:
     - "*.dev.zingdev.xyz"
+    - "dev.zingdev.xyz"
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -33,6 +35,7 @@ spec:
   commonName: "*.uat.zingdev.xyz"
   dnsNames:
     - "*.uat.zingdev.xyz"
+    - "uat.zingdev.xyz"
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
