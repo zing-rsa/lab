@@ -354,10 +354,12 @@ Yearly
   (`gitops/infrastructure/configs/postgres/`), applied after the operator is Ready.
 - Configured: 2026-06-18
 - Check by: 2026-07-18 (monthly)
-- Purpose: per-env in-cluster Postgres (one Cluster per env namespace) — `dev`, `uat`, `prod`,
-  each a single instance on a 5Gi `hcloud-volumes` PVC, with an `app` database + `app` role and
-  credentials in the Secret `pg-app` (per namespace). PodMonitor enabled so kube-prometheus-stack
-  scrapes DB metrics. prod is the env to bump `instances` for HA and to wire backups first.
+- Purpose: per-env in-cluster Postgres (one Cluster per env namespace). Currently `dev` only —
+  a single instance on a 5Gi `hcloud-volumes` PVC, with an `app` database + `app` role and creds
+  in the Secret `pg-app` (dev). PodMonitor enabled so kube-prometheus-stack scrapes DB metrics.
+- uat/prod note: removed while the Hetzner account is at its server cap (the autoscaler cannot add
+  nodes, so an idle uat/prod cluster just leaves a pod Pending). Re-add per env on-demand — copy
+  `dev.yaml`, set the namespace — once a workload needs that env and there is capacity.
 - Runbook: compare the chart against https://github.com/cloudnative-pg/charts/releases and the
   operator/Postgres support matrix at https://cloudnative-pg.io. Bump the HelmRelease `version`,
   commit to `main`; Flux reconciles. Postgres minor bumps: edit `imageName` in the Cluster CR
