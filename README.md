@@ -2,7 +2,68 @@
 
 Infra and gitops setup I use for my personal deployments
 
-# Prerequisites:
+
+# Usage: 
+
+### Finding the clusters kubeconfig
+```bash
+ssh -J root@${LAB_BSTN_IP} root@${FIRST_CP_IP} 'cat /etc/rancher/k3s/k3s.yaml'
+```
+> If copying this locally, you need to make sure the endpoint is pointing at the host and port you plan to portfoward to
+
+### Portfoward the k8s api to your local machine:
+```bash
+# ... acquire kubeconfig, then:
+ssh -J root@${LAB_BSTN_IP} -L 6443:127.0.0.1:6443 -N root@10.0.1.00
+```
+
+### Connect using k9s: 
+```bash
+# ... portfoward, then:
+export KUBECONFIG=~/path/to/kubeconfig
+k9s
+```
+
+### Using terraform:
+```bash
+# ... portfoward, then:
+export KUBECONFIG=~/path/to/kubeconfig
+export AWS_PROFILE=<creds_with_access_to_backend>
+cd iac/cluster
+terraform init
+```
+
+### Connecting to CNPG:
+```bash
+# ... portfoward, then:
+export KUBECONFIG=~/path/to/kubeconfig
+kubectl -n dev port-forward svc/pg-rw 5432:5432
+```
+
+### Using bao: 
+```bash
+# ... portfoward, then:
+kubectl -n openbao port-forward svc/openbao 8200:8200
+export BAO_ADDR=http://localhost:8200
+bao login -method=userpass username=admin password=<password>
+
+bao kv list secret/apps
+bao kv put secret/apps/myapp/dev db-username=myapp db-password=<generated>
+```
+
+
+# Deploying applications
+
+Apps live in their own repos and deploy onto this cluster via reusable GitHub Actions workflows
+(`.github/workflows/build.yml`, `deploy.yml`) plus a Flux registration under
+`gitops/apps/registrations/`. See `docs/deploying-an-app.md` for the full guide — repo layout,
+CI/CD wiring, secrets (OpenBao + ESO), per-app database, and dev>uat>prod promotion.
+
+# Bootstrapping:
+
+// WIP
+
+### Prerequisites:
 
 1. AWS profile to use for s3 backend
 2. `TF_VAR_lab_flux_ssh_private_key` - the private key for the keypair used for flux to deploy to github
@@ -13,43 +74,6 @@ Infra and gitops setup I use for my personal deployments
     - not a Terraform var: seeded into OpenBao after bootstrap (`bao kv put secret/cloudflare
       api-token=<token>`) and synced into the cluster by ESO
 
-# Usage: 
-
-### Find the clusters kubeconfig
-```sh
-ssh -J root@${LAB_BSTN_IP} root@${FIRST_CP_IP} 'cat /etc/rancher/k3s/k3s.yaml'
-```
-> If copying this locally, you need to make sure the endpoint is pointing at the port you plan to portfoward to
-
-### Portfoward the cluster endpoint to your local machine:
-```sh
-ssh -J root@${LAB_BSTN_IP} -L 6443:127.0.0.1:6443 -N root@10.0.1.00
-```
-
-### Connect using k9s: 
-```sh
-# ... acquire kubeconfig, then:
-# ... portfoward, then:
-export KUBECONFIG=~/path/to/kubeconfig
-k9s
-```
-
-### Using terraform:
-```sh
-# ... acquire kubeconfig, then:
-# ... portfoward, then:
-export KUBECONFIG=~/path/to/kubeconfig
-export AWS_PROFILE=<creds_with_access_to_backend>
-cd iac/cluster
-terraform init
-```
-
-# Deploying applications
-
-Apps live in their own repos and deploy onto this cluster via reusable GitHub Actions workflows
-(`.github/workflows/build.yml`, `deploy.yml`) plus a Flux registration under
-`gitops/apps/registrations/`. See `docs/deploying-an-app.md` for the full guide — repo layout,
-CI/CD wiring, secrets (OpenBao + ESO), per-app database, and dev>uat>prod promotion.
 
 # Goals of the project
 
