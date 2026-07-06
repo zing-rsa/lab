@@ -33,5 +33,3 @@ spec:
   # (the PodMonitor CRD ships with that stack). Wires DB metrics into the existing Grafana.
   monitoring:
     enablePodMonitor: true
-  managed:
-    roles:
