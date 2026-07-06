@@ -35,7 +35,3 @@ spec:
     enablePodMonitor: true
   managed:
     roles:
-      - name: portfolio
-        ensure: present
-        login: true
-        passwordSecret: { name: portfolio-db }
