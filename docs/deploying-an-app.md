@@ -38,7 +38,7 @@ deploy/
     deployment.yaml
     service.yaml
   overlays/
-    dev/   { kustomization.yaml, httproute.yaml, externalsecret.yaml, database.yaml }
+    dev/   { kustomization.yaml, httproute.yaml, externalsecret.yaml, database.yaml, networkpolicy.yaml }
     uat/   { same }
     prod/  { same }
 ```
@@ -91,6 +91,7 @@ resources:
   - httproute.yaml
   - externalsecret.yaml
   - database.yaml
+  - networkpolicy.yaml
 images:
   - name: ghcr.io/<owner>/myapp
     newTag: latest   # managed by the deploy workflow
@@ -117,6 +118,59 @@ spec:
         - name: myapp
           port: 80
 ```
+
+`overlays/dev/networkpolicy.yaml` — an app-scoped default-deny. The namespaces are shared, so
+the policy selects the app by label (not the whole namespace) and denies all traffic except what
+it lists. Egress excludes the cluster/private ranges (`10.0.0.0/8` covers the Hetzner network and
+the k3s pod `10.42/16` and service `10.43/16` CIDRs), which blocks the k8s API and every
+in-cluster service — the lateral path an app-level RCE would take — while still allowing public
+HTTPS for real outbound dependencies. Start from this and tighten/loosen per app: drop the DB rule
+if the app has no database, keep or remove the 443 egress depending on whether it calls external
+APIs, and adjust the ingress port to the app's container port.
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: myapp }
+spec:
+  podSelector:
+    matchLabels: { app: myapp }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Only the shared Gateway data plane may reach the app.
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system }
+      ports:
+        - { protocol: TCP, port: 8080 }   # the app's container port
+  egress:
+    # DNS (CoreDNS in kube-system).
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # Postgres (CNPG cluster pods in this namespace) — omit if the app has no database.
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: pg }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    # Public HTTPS only (external APIs) — the except list blocks all in-cluster/private targets.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports:
+        - { protocol: TCP, port: 443 }
+```
+
+k3s enforces NetworkPolicy out of the box, so no CNI setup is needed. If the app defines
+kubelet liveness/readiness probes, add an ingress rule allowing the node — probes originate from
+the node IP, not a pod, so a pure pod/namespace selector will block them.
 
 ### Caller workflows (in your app repo)
 
@@ -265,7 +319,8 @@ bao kv put secret/apps/myapp/dev API_KEY=... OTHER=...
 Apps share one CloudNativePG cluster per env (`pg`); each app gets its own database and role.
 
 1. Seed the role password and have ESO render the role secret. In your overlay add an
-   ExternalSecret producing a `myapp-db` secret with keys `username` and `password`:
+   ExternalSecret producing a `myapp-db` secret with keys `username` and `password`. The
+   target type MUST be `kubernetes.io/basic-auth`:
 
    ```sh
    bao kv put secret/apps/myapp/dev db-username=myapp db-password=<generated>
@@ -278,13 +333,23 @@ Apps share one CloudNativePG cluster per env (`pg`); each app gets its own datab
    spec:
      refreshInterval: 1h
      secretStoreRef: { kind: ClusterSecretStore, name: openbao }
-     target: { name: myapp-db }
+     target:
+       name: myapp-db
+       template:
+         type: kubernetes.io/basic-auth
      data:
        - secretKey: username
          remoteRef: { key: apps/myapp/dev, property: db-username }
        - secretKey: password
          remoteRef: { key: apps/myapp/dev, property: db-password }
    ```
+
+   CNPG only reads a role's `passwordSecret` when the Secret is type
+   `kubernetes.io/basic-auth`. If it is `Opaque` (ESO's default with no `template`), CNPG
+   still creates the role but with no password, and login fails with "password
+   authentication failed / no password assigned". A Secret's `type` is immutable, so if one
+   was already created as `Opaque`, delete it (`kubectl -n <env> delete secret myapp-db`) and
+   let ESO recreate it with the correct type.
 
 2. Add the role to the shared cluster (lab repo) — in
    `gitops/infrastructure/configs/postgres/<env>.yaml` under `spec.managed.roles`:

@@ -372,6 +372,19 @@ Yearly
   (PVC) but has no off-cluster backup.
 - Secrets note: DB credentials are operator-generated in-cluster Secrets for now. Candidate to
   source from OpenBao via ESO.
+- Gotcha (managed role passwordSecret): CNPG only applies a role's password when the referenced
+  Secret is type `kubernetes.io/basic-auth`. An `Opaque` secret (ESO's default without a
+  `target.template.type`) is silently ignored — the role is created with NO password and login
+  fails with "no password assigned", while CNPG still reports the role `reconciled`. App
+  ExternalSecrets feeding a `passwordSecret` must set `template.type: kubernetes.io/basic-auth`
+  (see `docs/deploying-an-app.md`). A Secret's `type` is immutable, so converting an existing
+  Opaque one means deleting it so ESO recreates it.
+- Gotcha (role password rotation): reconcile is edge-triggered on the k8s Secret, not on the
+  OpenBao value. Rotating in OpenBao does nothing until ESO re-syncs (≤ `refreshInterval`, 1h)
+  AND the Secret content changes. To rotate now: `bao kv put`, then force ESO
+  (`kubectl -n <env> annotate externalsecret <name> force-sync="$(date +%s)" --overwrite`) or
+  delete the Secret so ESO rebuilds it. If CNPG has already recorded a password transaction and
+  the Secret has not changed, it will not re-apply — bounce the operator or re-touch the Secret.
 
 ### OpenBao (secrets management)
 - Current version: chart 0.28.4 (app OpenBao v2.5.5), pinned in
