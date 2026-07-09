@@ -3,3 +3,5 @@
 # namespaces. Add <app>.yaml here to onboard an app — see docs/deploying-an-app.md for the template.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+resources:
+  - portfolio.yml

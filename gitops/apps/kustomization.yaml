@@ -6,4 +6,4 @@ resources:
   - hello/dev
   - hello/uat
   - hello/prod
-  # - registrations
+  - registrations

@@ -1,17 +1,3 @@
-# Dev Postgres, owned by the CloudNativePG operator. Per-env model: one Cluster per env
-# namespace (uat/prod added later by copying this file). Applied by infra-configs after the
-# operator's CRDs are installed.
-#
-# Lab sizing: single instance (no HA) on a 5Gi hcloud-volumes PVC. The operator creates an
-# `app` database owned by an `app` role and stores its credentials in the Secret `pg-app`
-# (dev namespace) — apps consume that for now; candidate to source from OpenBao via ESO. Bump `instances` to
-# 2-3 for real HA (synchronous replicas) when an env needs it.
-#
-# Backups (WAL archiving / PITR to object storage) are deliberately NOT configured yet — see
-# the deferred item in MAINTENANCE.md.
-#
-# Per-app databases: an app declares a CNPG Database CR (in its own repo) owned by a per-app role;
-# that role is added here under spec.managed.roles with a passwordSecret. See docs/deploying-an-app.md.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -33,3 +19,9 @@ spec:
   # (the PodMonitor CRD ships with that stack). Wires DB metrics into the existing Grafana.
   monitoring:
     enablePodMonitor: true
+  managed:
+    roles:
+      - name: portfolio
+        ensure: present
+        login: true
+        passwordSecret: { name: portfolio-db }
