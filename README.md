@@ -33,7 +33,7 @@ cd iac/cluster
 terraform init
 ```
 
-### Connecting to CNPG:
+### Connecting to PG:
 ```bash
 # ... portfoward, then:
 export KUBECONFIG=~/path/to/kubeconfig
