@@ -72,6 +72,9 @@ spec:
           // the `level` field to an OTel severity.
           otelcol.receiver.filelog "pod_logs" {
             include = ["/var/log/pods/*/*/*.log"]
+            // The container operator derives k8s metadata from the file path, so the path
+            // attribute must be populated (off by default).
+            include_file_path = true
             operators = [
               { type = "container" },
               {
@@ -128,6 +131,16 @@ spec:
               }
             }
             output {
+              traces = [otelcol.processor.batch.default.input]
+              logs   = [otelcol.processor.batch.default.input]
+            }
+          }
+
+          // Batch before export. Without this, whole-cluster log volume is sent to Loki as many
+          // tiny requests, overwhelming it and filling the exporter's sending queue (backpressure
+          // that stalls the receiver). Batching turns that into fewer, larger requests.
+          otelcol.processor.batch "default" {
+            output {
               traces = [otelcol.exporter.otlp.tempo.input]
               logs   = [otelcol.exporter.otlphttp.loki.input]
             }
@@ -143,8 +156,12 @@ spec:
 
           // Loki's native OTLP endpoint (the exporter appends /v1/logs). Resource attributes
           // become Loki labels/structured metadata with dots converted to underscores
-          // (deployment.environment.name -> deployment_environment_name).
+          // (deployment.environment.name -> deployment_environment_name). retry_on_failure
+          // applies backpressure instead of dropping logs when Loki is briefly slow.
           otelcol.exporter.otlphttp "loki" {
+            retry_on_failure {
+              enabled = true
+            }
             client {
               endpoint = "http://loki.observability.svc.cluster.local:3100/otlp"
             }
