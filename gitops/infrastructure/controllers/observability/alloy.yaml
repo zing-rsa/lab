@@ -25,12 +25,22 @@ spec:
       type: daemonset
       tolerations:
         - operator: Exists
+      # Backing store for the filelog receiver's read offsets (see otelcol.storage.file below).
+      # emptyDir survives config reloads and in-pod container restarts (the case that was
+      # zeroing out logs); offsets reset only on pod reschedule, when start_at=end is harmless.
+      volumes:
+        extra:
+          - name: filelog-offsets
+            emptyDir: {}
     alloy:
-      # otelcol.receiver.filelog is a public-preview component; Alloy refuses it at the default
-      # "generally-available" level. Raises --stability.level to enable it.
+      # otelcol.receiver.filelog + otelcol.storage.file are public-preview components; Alloy
+      # refuses them at the default "generally-available" level. Raises --stability.level.
       stabilityLevel: public-preview
       mounts:
         varlog: true
+        extra:
+          - name: filelog-offsets
+            mountPath: /var/lib/alloy/filelog
       resources:
         requests:
           cpu: 50m
@@ -70,14 +80,23 @@ spec:
           // fields into attributes, trace_parser promotes trace_id/span_id/trace_flags into the
           // LogRecord's trace context (so Loki can correlate to Tempo), and severity_parser maps
           // the `level` field to an OTel severity.
+          // Persists filelog read offsets to disk so the receiver resumes where it left off
+          // across config reloads / component restarts. Without this, each restart re-seeks to
+          // start_at="end" and skips everything written in between — which silently zeroed out
+          // log collection under the chart's periodic config reloads.
+          otelcol.storage.file "filelog" {
+            directory = "/var/lib/alloy/filelog"
+          }
+
           otelcol.receiver.filelog "pod_logs" {
             include = ["/var/log/pods/*/*/*.log"]
             // The container operator derives k8s metadata from the file path, so the path
             // attribute must be populated (off by default).
             include_file_path = true
-            // Read only new lines. There's no offset checkpoint (no file_storage extension), so
-            // this keeps a restart from re-shipping every pod's history and bursting Loki.
+            // Resume from the persisted offset (below); start_at only applies on first run with
+            // no saved offset, where "end" avoids re-shipping all history and bursting Loki.
             start_at = "end"
+            storage  = otelcol.storage.file.filelog.handler
             operators = [
               { type = "container" },
               {
