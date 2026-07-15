@@ -26,6 +26,9 @@ spec:
       tolerations:
         - operator: Exists
     alloy:
+      # otelcol.receiver.filelog is a public-preview component; Alloy refuses it at the default
+      # "generally-available" level. Raises --stability.level to enable it.
+      stabilityLevel: public-preview
       mounts:
         varlog: true
       resources:
@@ -72,23 +75,23 @@ spec:
             operators = [
               { type = "container" },
               {
-                type       = "json_parser"
-                if         = "body matches '^[{]'"
-                parse_from = "body"
-                on_error   = "send"
+                type       = "json_parser",
+                if         = "body matches '^[{]'",
+                parse_from = "body",
+                on_error   = "send",
               },
               {
-                type        = "trace_parser"
-                if          = "'trace_id' in attributes"
-                trace_id    = { parse_from = "attributes.trace_id" }
-                span_id     = { parse_from = "attributes.span_id" }
-                trace_flags = { parse_from = "attributes.trace_flags" }
+                type        = "trace_parser",
+                if          = "'trace_id' in attributes",
+                trace_id    = { parse_from = "attributes.trace_id" },
+                span_id     = { parse_from = "attributes.span_id" },
+                trace_flags = { parse_from = "attributes.trace_flags" },
               },
               {
-                type       = "severity_parser"
-                if         = "'level' in attributes"
-                parse_from = "attributes.level"
-                preset     = "default"
+                type       = "severity_parser",
+                if         = "'level' in attributes",
+                parse_from = "attributes.level",
+                preset     = "default",
               },
             ]
             output {
