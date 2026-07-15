@@ -1,8 +1,9 @@
-# Grafana Alloy as a DaemonSet: tails pod logs from every node (via /var/log/pods, mounted)
-# and forwards them to Loki, and receives OTLP traces (gRPC/HTTP) and forwards them to Tempo.
-# Tolerates the control-plane taint so CP-node pod logs are captured too (like node-exporter).
-# Reads logs from files (not the API), so it needs only pod discovery RBAC, which the chart
-# grants by default.
+# Grafana Alloy as a DaemonSet: receives OTLP traces (gRPC/HTTP) and tails pod logs from every
+# node (via /var/log/pods, mounted). Both signals pass through one k8sattributes processor so
+# they carry identical resource attributes (deployment.environment.name, service.name, k8s.*),
+# then fan out: traces -> Tempo, logs -> Loki (OTLP). Tolerates the control-plane taint so
+# CP-node pod logs are captured too. k8sattributes reads the node's pods via the informer, so
+# it needs pods get/list/watch RBAC (granted by the chart's default ClusterRole).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -47,79 +48,101 @@ spec:
           protocol: TCP
       configMap:
         content: |-
-          // --- Logs: discover pods, tail their node log files, ship to Loki ---
-          discovery.kubernetes "pod" {
-            role = "pod"
-          }
-
-          discovery.relabel "pod_logs" {
-            targets = discovery.kubernetes.pod.targets
-
-            rule {
-              source_labels = ["__meta_kubernetes_namespace"]
-              target_label  = "namespace"
-            }
-            rule {
-              source_labels = ["__meta_kubernetes_pod_name"]
-              target_label  = "pod"
-            }
-            rule {
-              source_labels = ["__meta_kubernetes_pod_container_name"]
-              target_label  = "container"
-            }
-            rule {
-              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
-              target_label  = "app"
-            }
-            // Build the on-disk log path: /var/log/pods/<ns>_<pod>_<uid>/<container>/*.log
-            rule {
-              source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
-              separator     = "/"
-              action        = "replace"
-              replacement   = "/var/log/pods/*$1/*.log"
-              target_label  = "__path__"
-            }
-          }
-
-          local.file_match "pod_logs" {
-            path_targets = discovery.relabel.pod_logs.output
-          }
-
-          loki.source.file "pod_logs" {
-            targets    = local.file_match.pod_logs.targets
-            forward_to = [loki.process.default.receiver]
-          }
-
-          // Parse the containerd CRI log format (timestamp/stream/flags/message).
-          loki.process "default" {
-            stage.cri {}
-            forward_to = [loki.write.default.receiver]
-          }
-
-          loki.write "default" {
-            endpoint {
-              url = "http://loki.observability.svc.cluster.local:3100/loki/api/v1/push"
-            }
-          }
-
-          // --- Traces: receive OTLP, forward to Tempo over OTLP gRPC ---
+          // --- Traces: receive OTLP from apps ---
           otelcol.receiver.otlp "default" {
-            grpc {
-              endpoint = "0.0.0.0:4317"
+            grpc { endpoint = "0.0.0.0:4317" }
+            http { endpoint = "0.0.0.0:4318" }
+            output {
+              traces = [otelcol.processor.k8sattributes.default.input]
             }
-            http {
-              endpoint = "0.0.0.0:4318"
+          }
+
+          // --- Logs: tail CRI pod logs from the node. The container operator parses the
+          // containerd format and derives k8s.pod.uid/name, namespace and container from the
+          // /var/log/pods/<ns>_<pod>_<uid>/<container>/<restart>.log path. start_at defaults to
+          // "end"; add a file_storage extension if capture must survive Alloy restarts.
+          //
+          // The parser operators below only fire on the app's JSON logs (guarded by `if`), so
+          // plain-text logs from other pods pass through untouched: json_parser lifts the log's
+          // fields into attributes, trace_parser promotes trace_id/span_id/trace_flags into the
+          // LogRecord's trace context (so Loki can correlate to Tempo), and severity_parser maps
+          // the `level` field to an OTel severity.
+          otelcol.receiver.filelog "pod_logs" {
+            include = ["/var/log/pods/*/*/*.log"]
+            operators = [
+              { type = "container" },
+              {
+                type       = "json_parser"
+                if         = "body matches '^[{]'"
+                parse_from = "body"
+                on_error   = "send"
+              },
+              {
+                type        = "trace_parser"
+                if          = "'trace_id' in attributes"
+                trace_id    = { parse_from = "attributes.trace_id" }
+                span_id     = { parse_from = "attributes.span_id" }
+                trace_flags = { parse_from = "attributes.trace_flags" }
+              },
+              {
+                type       = "severity_parser"
+                if         = "'level' in attributes"
+                parse_from = "attributes.level"
+                preset     = "default"
+              },
+            ]
+            output {
+              logs = [otelcol.processor.k8sattributes.default.input]
+            }
+          }
+
+          // --- Enrichment: lift resource.opentelemetry.io/* pod annotations to resource
+          // attributes (e.g. deployment.environment.name, service.name) and add k8s.* metadata,
+          // for BOTH traces and logs. Traces are matched to their pod by connection IP; file
+          // logs by the k8s.pod.uid parsed from the path above.
+          otelcol.processor.k8sattributes "default" {
+            extract {
+              annotation {
+                from      = "pod"
+                key_regex = "resource\\.opentelemetry\\.io/(.+)"
+                tag_name  = "$1"
+              }
+              metadata = [
+                "k8s.namespace.name",
+                "k8s.pod.name",
+                "k8s.pod.uid",
+                "k8s.container.name",
+                "k8s.node.name",
+              ]
+            }
+            pod_association {
+              source { from = "connection" }
+            }
+            pod_association {
+              source {
+                from = "resource_attribute"
+                name = "k8s.pod.uid"
+              }
             }
             output {
               traces = [otelcol.exporter.otlp.tempo.input]
+              logs   = [otelcol.exporter.otlphttp.loki.input]
             }
           }
 
+          // --- Exporters ---
           otelcol.exporter.otlp "tempo" {
             client {
               endpoint = "tempo.observability.svc.cluster.local:4317"
-              tls {
-                insecure = true
-              }
+              tls { insecure = true }
+            }
+          }
+
+          // Loki's native OTLP endpoint (the exporter appends /v1/logs). Resource attributes
+          // become Loki labels/structured metadata with dots converted to underscores
+          // (deployment.environment.name -> deployment_environment_name).
+          otelcol.exporter.otlphttp "loki" {
+            client {
+              endpoint = "http://loki.observability.svc.cluster.local:3100/otlp"
             }
           }
