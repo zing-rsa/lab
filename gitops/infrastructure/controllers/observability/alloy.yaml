@@ -75,6 +75,9 @@ spec:
             // The container operator derives k8s metadata from the file path, so the path
             // attribute must be populated (off by default).
             include_file_path = true
+            // Read only new lines. There's no offset checkpoint (no file_storage extension), so
+            // this keeps a restart from re-shipping every pod's history and bursting Loki.
+            start_at = "end"
             operators = [
               { type = "container" },
               {

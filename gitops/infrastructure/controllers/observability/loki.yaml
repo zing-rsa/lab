@@ -54,6 +54,10 @@ spec:
         # Enables the /index/volume endpoint that Grafana Logs Drilldown needs for its
         # "log volume by label" view (off by default in this Loki version).
         volume_enabled: true
+        # Headroom above the 4MB/s default so an Alloy restart's catch-up burst (whole-cluster
+        # logs replayed at once over the heavier OTLP path) is absorbed rather than 429'd.
+        ingestion_rate_mb: 8
+        ingestion_burst_size_mb: 32
     singleBinary:
       replicas: 1
       persistence:
