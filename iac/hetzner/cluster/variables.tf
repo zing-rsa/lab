@@ -91,5 +91,5 @@ variable "autoscaler_max" {
 variable "autoscaler_instance_type" {
   description = "Hetzner server type for autoscaled worker nodes."
   type        = string
-  default     = "cx23"
+  default     = "cx33"
 }

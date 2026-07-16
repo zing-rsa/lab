@@ -21,4 +21,4 @@
 # autoscaler_pool_name     = "autoscaled"
 # autoscaler_min           = 1
 # autoscaler_max           = 3
-# autoscaler_instance_type = "cx23"
+# autoscaler_instance_type = "cx33"
