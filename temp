@@ -1,2 +1,0 @@
-
-bao kv put secret/apps/portfolio/prod db-password=zOrj73D8IgC2660H db-username=portfolio github-token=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 session-secret=v1nQLDkLCcEekvRqHdNg6J61ftoXBRgiYhcy3CPfUPg= 
