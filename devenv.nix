@@ -27,6 +27,14 @@
       exec = "kubectl -n openbao port-forward svc/openbao 8200:8200";
       after = [ "devenv:processes:pf" ];
     };
+    pf_db_dev = {
+      exec = "kubectl -n dev port-forward svc/pg-rw 5432:5432";
+      after = [ "devenv:processes:pf" ];
+    };
+    pf_db_prod = {
+      exec = "kubectl -n prod port-forward svc/pg-rw 5432:5432";
+      after = [ "devenv:processes:pf" ];
+    };
   };
 
   # https://devenv.sh/services/

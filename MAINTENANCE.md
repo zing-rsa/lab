@@ -354,12 +354,12 @@ Yearly
   (`gitops/infrastructure/configs/postgres/`), applied after the operator is Ready.
 - Configured: 2026-06-18
 - Check by: 2026-07-18 (monthly)
-- Purpose: per-env in-cluster Postgres (one Cluster per env namespace). Currently `dev` only —
-  a single instance on a 5Gi `hcloud-volumes` PVC, with an `app` database + `app` role and creds
-  in the Secret `pg-app` (dev). PodMonitor enabled so kube-prometheus-stack scrapes DB metrics.
-- uat/prod note: removed while the Hetzner account is at its server cap (the autoscaler cannot add
-  nodes, so an idle uat/prod cluster just leaves a pod Pending). Re-add per env on-demand — copy
-  `dev.yaml`, set the namespace — once a workload needs that env and there is capacity.
+- Purpose: per-env in-cluster Postgres (one Cluster per env namespace). `dev` and `prod` — a
+  single instance each on a 5Gi `hcloud-volumes` PVC. Each app gets its own managed role + database
+  (e.g. `portfolio`). PodMonitor enabled so kube-prometheus-stack scrapes DB metrics.
+- uat note: not deployed — the SDLC skips uat (dev promotes straight to prod), so an idle uat
+  cluster would just leave a Pending pod. Re-add on demand: copy `dev.yaml`, set `namespace: uat`,
+  and add it to `postgres/kustomization.yaml`.
 - Runbook: compare the chart against https://github.com/cloudnative-pg/charts/releases and the
   operator/Postgres support matrix at https://cloudnative-pg.io. Bump the HelmRelease `version`,
   commit to `main`; Flux reconciles. Postgres minor bumps: edit `imageName` in the Cluster CR
@@ -379,12 +379,14 @@ Yearly
   ExternalSecrets feeding a `passwordSecret` must set `template.type: kubernetes.io/basic-auth`
   (see `docs/deploying-an-app.md`). A Secret's `type` is immutable, so converting an existing
   Opaque one means deleting it so ESO recreates it.
-- Gotcha (role password rotation): reconcile is edge-triggered on the k8s Secret, not on the
-  OpenBao value. Rotating in OpenBao does nothing until ESO re-syncs (≤ `refreshInterval`, 1h)
-  AND the Secret content changes. To rotate now: `bao kv put`, then force ESO
-  (`kubectl -n <env> annotate externalsecret <name> force-sync="$(date +%s)" --overwrite`) or
-  delete the Secret so ESO rebuilds it. If CNPG has already recorded a password transaction and
-  the Secret has not changed, it will not re-apply — bounce the operator or re-touch the Secret.
+- Gotcha (role password rotation): CNPG only watches password Secrets carrying the label
+  `cnpg.io/reload: "true"`. Without it a rotated password is NEVER applied to the role until the
+  Cluster is otherwise reconciled — the app ExternalSecret feeding a `passwordSecret` MUST set that
+  label (via `target.template.metadata.labels`). Even with the label, reconcile is edge-triggered on
+  the k8s Secret, not the OpenBao value: rotate with `bao kv patch`, then force ESO
+  (`kubectl -n <env> annotate externalsecret <name> force-sync="$(date +%s)" --overwrite`) or delete
+  the Secret so ESO rebuilds it. Generate the password URL-safe (hex/alphanumeric) — a `+`/`/` from
+  `openssl rand -base64` corrupts a `DATABASE_URL`. Full runbook: `docs/deploying-an-app.md`.
 
 ### OpenBao (secrets management)
 - Current version: chart 0.28.4 (app OpenBao v2.5.5), pinned in

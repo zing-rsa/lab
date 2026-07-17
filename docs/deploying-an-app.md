@@ -320,10 +320,11 @@ Apps share one CloudNativePG cluster per env (`pg`); each app gets its own datab
 
 1. Seed the role password and have ESO render the role secret. In your overlay add an
    ExternalSecret producing a `myapp-db` secret with keys `username` and `password`. The
-   target type MUST be `kubernetes.io/basic-auth`:
+   target type MUST be `kubernetes.io/basic-auth`. Generate the password URL-safe (hex or
+   alphanumeric) — a `+` or `/` from `openssl rand -base64` silently corrupts a `DATABASE_URL`:
 
    ```sh
-   bao kv put secret/apps/myapp/dev db-username=myapp db-password=<generated>
+   bao kv put secret/apps/myapp/dev db-username=myapp db-password="$(openssl rand -hex 32)"
    ```
 
    ```yaml
@@ -337,6 +338,9 @@ Apps share one CloudNativePG cluster per env (`pg`); each app gets its own datab
        name: myapp-db
        template:
          type: kubernetes.io/basic-auth
+         metadata:
+           labels:
+             cnpg.io/reload: "true"   # required for rotation — see below
      data:
        - secretKey: username
          remoteRef: { key: apps/myapp/dev, property: db-username }
@@ -344,12 +348,16 @@ Apps share one CloudNativePG cluster per env (`pg`); each app gets its own datab
          remoteRef: { key: apps/myapp/dev, property: db-password }
    ```
 
-   CNPG only reads a role's `passwordSecret` when the Secret is type
-   `kubernetes.io/basic-auth`. If it is `Opaque` (ESO's default with no `template`), CNPG
-   still creates the role but with no password, and login fails with "password
-   authentication failed / no password assigned". A Secret's `type` is immutable, so if one
-   was already created as `Opaque`, delete it (`kubectl -n <env> delete secret myapp-db`) and
-   let ESO recreate it with the correct type.
+   Two non-obvious CNPG requirements on this Secret:
+
+   - **Type must be `kubernetes.io/basic-auth`.** If it is `Opaque` (ESO's default with no
+     `template`), CNPG still creates the role but with no password, and login fails with
+     "password authentication failed / no password assigned" — while CNPG still reports the
+     role `reconciled`. A Secret's `type` is immutable, so a Secret already created as `Opaque`
+     must be deleted (`kubectl -n <env> delete secret myapp-db`) so ESO recreates it.
+   - **Label it `cnpg.io/reload: "true"`.** CNPG only watches password Secrets carrying this
+     label. Without it, a rotated password is never applied to the role until the Cluster
+     object is reconciled by something else — the whole point of failure during a rotation.
 
 2. Add the role to the shared cluster (lab repo) — in
    `gitops/infrastructure/configs/postgres/<env>.yaml` under `spec.managed.roles`:
@@ -378,6 +386,40 @@ Apps share one CloudNativePG cluster per env (`pg`); each app gets its own datab
 
 Your app then connects to host `pg-rw.<env>.svc`, database `myapp`, using the `myapp-db`
 credentials.
+
+## Rotating an app's DB password
+
+The password has two consumers: the Postgres role (via `myapp-db`, applied by CNPG) and the
+app's `DATABASE_URL` (via `myapp-app`, read at pod start). Both derive from the same OpenBao
+key, so a clean rotation updates OpenBao and lets each consumer converge:
+
+1. Rotate the source (URL-safe value):
+   ```sh
+   bao kv patch secret/apps/myapp/<env> db-password="$(openssl rand -hex 32)"
+   ```
+2. Force ESO to re-render now instead of waiting up to `refreshInterval`:
+   ```sh
+   kubectl -n <env> annotate externalsecret myapp-db myapp-app force-sync="$(date +%s)" --overwrite
+   ```
+3. CNPG applies the new password to the role automatically — but only because `myapp-db`
+   carries the `cnpg.io/reload: "true"` label (above). Confirm it converged:
+   ```sh
+   kubectl -n <env> get cluster pg -o jsonpath='{.status.managedRolesStatus.passwordStatus.myapp.resourceVersion}{"\n"}'
+   ```
+4. Restart the app so it picks up the new `DATABASE_URL` (`envFrom` is read once, at pod start):
+   ```sh
+   kubectl -n <env> rollout restart deploy/myapp
+   ```
+
+Gotchas learned the hard way:
+
+- **Never use `openssl rand -base64` for a password embedded in a URL** — `+` / `/` corrupt
+  `DATABASE_URL` and surface as "password authentication failed" even when the role is correct.
+- **On macOS use `base64 --decode`, not `-d`** when reading a secret value back to verify —
+  BSD `base64` treats `-d` differently and hands you garbage.
+- If `passwordStatus` does not advance in step 3, the `cnpg.io/reload` label is missing or CNPG
+  isn't watching the Secret; force one reconcile with
+  `kubectl -n <env> annotate cluster pg ops.zingdev/rotated="$(date +%s)" --overwrite`.
 
 ## Database migrations
 
