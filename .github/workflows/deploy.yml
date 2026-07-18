@@ -33,7 +33,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # release events check out a tag (detached HEAD); pin to the default branch so the deploy commit is pushable.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Resolve inputs
         id: r
