@@ -2,8 +2,8 @@
 # written into envoy-gateway-system so the shared Gateway's listeners can reference them
 # directly. dev/uat/prod each cover their wildcard AND the bare env-root (a wildcard does
 # not match the bare host, so it must be listed explicitly) — this is what lets a site live
-# at the env root: dev.zingdev.xyz, uat.zingdev.xyz, and the apex zingdev.xyz. infra is
-# wildcard-only.
+# at the env root: dev.zingdev.xyz, uat.zingdev.xyz, the apex zingdev.xyz, and
+# infra.zingdev.xyz.
 #
 # Issuing against letsencrypt-prod (validated first on staging). To roll back to staging,
 # switch issuerRef.name and delete the secrets so they re-issue.
@@ -53,7 +53,8 @@ spec:
     - "zingdev.xyz"
 ---
 # infra env: platform/observability tooling (Grafana, and future prometheus/alertmanager UIs)
-# served under *.infra.zingdev.xyz. Wildcard only — no apex here.
+# served under *.infra.zingdev.xyz, plus a site at the bare env-root infra.zingdev.xyz (a
+# wildcard does not match the bare host, so it is listed explicitly — same as dev/uat/prod).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -67,3 +68,4 @@ spec:
   commonName: "*.infra.zingdev.xyz"
   dnsNames:
     - "*.infra.zingdev.xyz"
+    - "infra.zingdev.xyz"
