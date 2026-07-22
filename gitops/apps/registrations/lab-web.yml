@@ -1,0 +1,42 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: 
+  name: lab-web 
+  namespace: flux-system
+spec:
+  interval: 1m
+  ref: { branch: main }
+  url: ssh://git@github.com/zing-rsa/lab-web.git
+  secretRef: { name: flux-system }
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: 
+  name: lab-web-dev
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  dependsOn: [{ name: infra-configs }]
+  sourceRef:
+    kind: GitRepository
+    name: lab-web
+  path: ./deploy/overlays/dev
+  targetNamespace: dev
+  prune: true
+# ---
+# apiVersion: kustomize.toolkit.fluxcd.io/v1
+# kind: Kustomization
+# metadata:
+#   name: lab-web-prod
+#   namespace: flux-system
+# spec:
+#   interval: 10m
+#   retryInterval: 1m
+#   dependsOn: [{ name: infra-configs }]
+#   sourceRef:
+#     kind: GitRepository
+#     name: lab-web
+#   path: ./deploy/overlays/prod
+#   targetNamespace: prod
+#   prune: true
