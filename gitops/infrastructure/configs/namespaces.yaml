@@ -24,3 +24,21 @@ metadata:
   name: prod
   labels:
     env: prod
+---
+# infra-tier app namespaces (env=infra) so their HTTPRoutes may attach to the infra-* Gateway
+# listeners (*.infra.zingdev.xyz / infra.zingdev.xyz). infra hosts the prod site at the bare
+# apex; infra-dev hosts its dev preview at dev.infra.zingdev.xyz. Separate namespaces let both
+# run at once without app-name collisions, while sharing the infra listeners/cert.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra
+  labels:
+    env: infra
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra-dev
+  labels:
+    env: infra
