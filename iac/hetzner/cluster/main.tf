@@ -18,7 +18,7 @@ provider "flux" {
   git = {
     url = "ssh://git@github.com/${var.github_owner}/${var.github_repository}.git"
     ssh = {
-      username    = "git"
+      username = "git"
       # NOTE: created manually(ssh keygen) and registered manually as an account-level SSH key on the GitHub user
       private_key = var.lab_flux_ssh_private_key
     }
@@ -108,6 +108,9 @@ resource "helm_release" "hccm" {
         value = var.location
       }
       HCLOUD_LOAD_BALANCERS_USE_PRIVATE_IP = {
+        value = "true"
+      }
+      HCLOUD_LOAD_BALANCERS_DISABLE_PRIVATE_INGRESS = {
         value = "true"
       }
     }
