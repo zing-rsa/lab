@@ -1,0 +1,64 @@
+# NATS with JetStream: the event broker for the live load-generation demo. A single,
+# non-clustered server with an IN-MEMORY JetStream store — the demo stream uses WorkQueue
+# retention (acked messages are dropped, so pending == true backlog) and messages are
+# ephemeral, so no PVC / Hetzner volume is provisioned. The monitoring endpoint (:8222) is on
+# by default; it is what KEDA's JetStream scaler queries for consumer backlog (see
+# gitops/apps/tx-worker). Client service: nats://nats.nats.svc.cluster.local:4222.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nats
+  namespace: nats
+spec:
+  interval: 1h
+  timeout: 10m
+  # Auto-remediate a failed install/upgrade rather than parking failed — under the
+  # infra-controllers wait:true this would otherwise hang the Kustomization until timeout.
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: nats
+      version: 2.14.4
+      sourceRef:
+        kind: HelmRepository
+        name: nats
+        namespace: flux-system
+  values:
+    config:
+      jetstream:
+        enabled: true
+        # In-memory store only: keeps the broker cheap (no PVC) and suits the ephemeral,
+        # burst-driven demo. The demo stream must therefore be created with memory storage.
+        memoryStore:
+          enabled: true
+          maxSize: 128Mi
+        fileStore:
+          enabled: false
+      # Single server — no HA needed for a demo broker.
+      cluster:
+        enabled: false
+    container:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 384Mi
+    # No debug helper pod — the demo services create the stream/consumer programmatically.
+    natsBox:
+      enabled: false
+    # Expose NATS/JetStream metrics to the kube-prometheus-stack Prometheus. The release label
+    # matches that stack's PodMonitor selector so the operator actually scrapes this monitor.
+    promExporter:
+      enabled: true
+      podMonitor:
+        enabled: true
+        merge:
+          metadata:
+            labels:
+              release: kube-prometheus-stack

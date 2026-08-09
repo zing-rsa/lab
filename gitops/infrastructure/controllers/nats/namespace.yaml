@@ -1,0 +1,8 @@
+# NATS namespace. Declared in the controllers layer so it exists before the NATS HelmRelease
+# that targets it — and before the load-demo apps (loadgen-gateway, tx-worker) that connect to
+# it. Those apps live in the apps layer, which reconciles after infra-controllers (wait:true),
+# so the broker is already up by the time they start.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nats

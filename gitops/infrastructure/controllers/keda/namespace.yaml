@@ -1,0 +1,8 @@
+# KEDA namespace. Declared in the controllers layer so it exists before the KEDA HelmRelease,
+# and so KEDA's CRDs (ScaledObject, TriggerAuthentication, …) are installed before the
+# load-demo apps apply their ScaledObject CRs — those live in the apps layer, which reconciles
+# after infra-controllers (wait:true).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keda

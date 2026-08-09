@@ -6,3 +6,5 @@ resources:
   - external-dns
   - observability
   - cnpg
+  - nats
+  - keda
