@@ -21,7 +21,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: lab-web
-  path: ./deploy/overlays/dev
+  path: ./deploy/web/overlays/dev
   targetNamespace: infra-dev
   prune: true
 ---
@@ -37,6 +37,38 @@ spec:
   sourceRef:
     kind: GitRepository
     name: lab-web
-  path: ./deploy/overlays/prod
+  path: ./deploy/web/overlays/prod
   targetNamespace: infra
+  prune: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: load-demo-gateway-dev
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  dependsOn: [{ name: infra-configs }]
+  sourceRef:
+    kind: GitRepository
+    name: lab-web
+  path: ./deploy/load-demo-gateway/overlays/dev
+  targetNamespace: infra-dev
+  prune: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: load-demo-worker-dev
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  dependsOn: [{ name: infra-configs }]
+  sourceRef:
+    kind: GitRepository
+    name: lab-web
+  path: ./deploy/load-demo-worker/overlays/dev
+  targetNamespace: infra-dev
   prune: true
