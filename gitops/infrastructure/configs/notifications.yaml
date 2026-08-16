@@ -1,0 +1,55 @@
+# Flux -> Slack notifications for app deployments. The notification-controller ships with Flux
+# (gotk-components), so the Provider/Alert CRDs exist from bootstrap; this only wires them up.
+#
+# The Alert watches the per-app Flux Kustomizations (those under apps/registrations/, labelled
+# app.kubernetes.io/part-of: apps) and fires on eventSeverity: info, which covers BOTH a
+# successful apply ("deployed") and a failed one ("failed to deploy"). Infra Kustomizations lack
+# the label, so platform reconciles stay out of the channel.
+#
+# The webhook URL is a secret, so it follows the OpenBao + ESO convention: seed it once with
+# `bao kv put secret/slack webhook-url=<incoming-webhook-url>`; ESO renders the `slack-webhook`
+# Secret (key `address`) the Provider reads. Until seeded the ExternalSecret stays NotReady and no
+# messages send — it gates nothing else.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: slack-webhook
+  namespace: flux-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: slack-webhook
+  data:
+    - secretKey: address
+      remoteRef:
+        key: slack
+        property: webhook-url
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: slack
+  namespace: flux-system
+spec:
+  type: slack
+  secretRef:
+    name: slack-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: app-deployments
+  namespace: flux-system
+spec:
+  providerRef:
+    name: slack
+  summary: "App deployment (zing-lab)"
+  eventSeverity: info
+  eventSources:
+    - kind: Kustomization
+      name: "*"
+      matchLabels:
+        app.kubernetes.io/part-of: apps

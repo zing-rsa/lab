@@ -3,6 +3,13 @@
 # namespaces. Add <app>.yaml here to onboard an app — see docs/deploying-an-app.md for the template.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+# Labels every registration resource so the Slack deploy Alert
+# (infrastructure/configs/notifications.yaml) can scope to app Kustomizations only. New apps
+# inherit it automatically — nothing to add per app.
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: apps
+    includeSelectors: false
 resources:
   - portfolio.yml
   - lab-web.yml

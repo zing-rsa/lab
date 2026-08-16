@@ -508,6 +508,29 @@ Yearly
 - Onboarding touch-points (per app): a registration file under `gitops/apps/registrations/`, and
   (if the app needs a DB) a managed role in each env `pg` cluster — see `docs/deploying-an-app.md`.
 
+### Flux notifications (Slack app-deploy alerts)
+- Components: a notification-controller `Provider` (type slack) + `Alert`, plus the
+  `slack-webhook` ExternalSecret, all in `flux-system` and declared in
+  `gitops/infrastructure/configs/notifications.yaml`. The controller ships with Flux
+  (gotk-components), so there is no separate version to track — it follows the Flux entry above.
+- Configured: 2026-08-16
+- Check by: with Flux (monthly) — only re-confirm the Provider/Alert API version
+  (`notification.toolkit.fluxcd.io/v1beta3`) still parses after a Flux major bump.
+- Purpose: posts to Slack when an app is deployed or fails to deploy. The Alert watches the
+  per-app Flux Kustomizations (those labelled `app.kubernetes.io/part-of: apps`, applied at
+  `gitops/apps/registrations/kustomization.yaml`) at `eventSeverity: info`, so both a successful
+  apply and a failed one notify. Infra Kustomizations are unlabelled and stay out of the channel.
+  New apps inherit the label automatically — no per-app wiring.
+- Webhook (seeded secret): create a Slack incoming webhook, then
+  `kubectl -n openbao exec -it openbao-0 -- bao kv put secret/slack webhook-url=<webhook-url>`.
+  ESO renders the `slack-webhook` Secret (key `address`) the Provider reads. Until seeded the
+  ExternalSecret stays NotReady and no messages send — it gates nothing else. To rotate: create a
+  new webhook in Slack, re-run the same `bao kv put`, delete the old webhook.
+- Runbook: to change scope/severity edit `notifications.yaml` (eventSeverity `error` for
+  failures-only; adjust the `matchLabels` to widen/narrow which Kustomizations fire), commit to
+  `main`; Flux reconciles. Verify wiring with `flux get alerts` / `flux get providers`, or force a
+  test with `flux reconcile kustomization <app>-dev --with-source`.
+
 ### Bastion OS packages (NAT)
 - Current: iptables-persistent (from Ubuntu 24.04 repos)
 - Configured: 2026-06-14

@@ -473,3 +473,10 @@ migration actually needs it.
 Each deploy pins the exact image tag into the env overlay and commits; Flux rolls it out. Because
 the version tag is immutable in GHCR, promoting and rolling back always ship the identical image
 that was validated in uat.
+
+## Deploy notifications
+
+Every app's Flux Kustomization posts to Slack on both a successful deploy and a failure — no
+per-app setup, the registration is labelled `app.kubernetes.io/part-of: apps` and a single
+cluster Alert (`gitops/infrastructure/configs/notifications.yaml`) watches it. See MAINTENANCE.md
+("Flux notifications") for the webhook seed and how to change scope/severity.
