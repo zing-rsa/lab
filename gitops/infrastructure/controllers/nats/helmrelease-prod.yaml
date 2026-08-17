@@ -1,14 +1,16 @@
-# NATS with JetStream: the event broker for the live load-generation demo. A single,
-# non-clustered server with an IN-MEMORY JetStream store — the demo stream uses WorkQueue
-# retention (acked messages are dropped, so pending == true backlog) and messages are
-# ephemeral, so no PVC / Hetzner volume is provisioned. The monitoring endpoint (:8222) is on
-# by default; it is what KEDA's JetStream scaler queries for consumer backlog (see
-# gitops/apps/tx-worker). Client service: nats://nats.nats.svc.cluster.local:4222.
+# NATS with JetStream — prod instance for the live load-generation demo. A single, non-clustered
+# server with an IN-MEMORY JetStream store — the demo stream uses WorkQueue retention (acked
+# messages are dropped, so pending == true backlog) and messages are ephemeral, so no PVC /
+# Hetzner volume is provisioned. The monitoring endpoint (:8222) is on by default; it is what
+# KEDA's JetStream scaler queries for consumer backlog. This instance is dedicated to the prod
+# load demo (infra namespace); dev has its own server (see helmrelease-dev.yaml), so the two
+# environments never share a broker, store or backlog.
+# Client service: nats://nats.nats-prod.svc.cluster.local:4222
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: nats
-  namespace: nats
+  namespace: nats-prod
 spec:
   interval: 1h
   timeout: 10m

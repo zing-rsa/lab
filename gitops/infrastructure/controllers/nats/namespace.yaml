@@ -1,8 +1,14 @@
-# NATS namespace. Declared in the controllers layer so it exists before the NATS HelmRelease
-# that targets it — and before the load-demo apps (loadgen-gateway, tx-worker) that connect to
-# it. Those apps live in the apps layer, which reconciles after infra-controllers (wait:true),
-# so the broker is already up by the time they start.
+# NATS namespaces, one per environment. Each holds its own single-server JetStream broker so the
+# dev and prod load demos are fully isolated — separate servers, separate in-memory stores, no
+# shared backlog or failure domain. Declared in the controllers layer so they exist before the
+# NATS HelmReleases that target them, and before the load-demo apps (in the apps layer, which
+# reconciles after infra-controllers with wait:true) connect to them.
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: nats
+  name: nats-dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nats-prod
