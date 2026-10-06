@@ -6,7 +6,7 @@
   env.BAO_ADDR = "http://localhost:8200";
 
   # https://devenv.sh/packages/
-  packages = [ pkgs.git ];
+  packages = [ pkgs.git pkgs.terraform ];
 
   # https://devenv.sh/languages/
   # languages.rust.enable = true;
