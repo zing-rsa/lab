@@ -25,3 +25,7 @@ spec:
         ensure: present
         login: true
         passwordSecret: { name: portfolio-db }
+      - name: ledger
+        ensure: present
+        login: true
+        passwordSecret: { name: ledger-db }

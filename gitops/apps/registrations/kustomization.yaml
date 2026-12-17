@@ -13,3 +13,4 @@ labels:
 resources:
   - portfolio.yml
   - lab-web.yml
+  - ledger.yml
