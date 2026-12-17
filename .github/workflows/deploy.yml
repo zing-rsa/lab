@@ -48,11 +48,12 @@ jobs:
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
           echo "overlay=$OVERLAY" >> "$GITHUB_OUTPUT"
 
+      # Extracted outside the checkout, so the commit step's `git add -A` does not pick the binary up
       - name: Install kustomize
         run: |
           VERSION=v5.4.3
-          curl -sL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${VERSION}/kustomize_${VERSION}_linux_amd64.tar.gz" | tar xz
-          sudo install kustomize /usr/local/bin/
+          curl -sL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${VERSION}/kustomize_${VERSION}_linux_amd64.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/kustomize" /usr/local/bin/
 
       - name: Pin image tag in overlay
         run: |
