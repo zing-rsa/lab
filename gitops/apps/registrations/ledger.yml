@@ -40,3 +40,35 @@ spec:
   path: ./deploy/web/overlays/dev
   targetNamespace: dev
   prune: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ledger-api-prod
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  dependsOn: [{ name: infra-configs }]
+  sourceRef:
+    kind: GitRepository
+    name: ledger
+  path: ./deploy/api/overlays/prod
+  targetNamespace: prod
+  prune: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ledger-web-prod
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  dependsOn: [{ name: infra-configs }]
+  sourceRef:
+    kind: GitRepository
+    name: ledger
+  path: ./deploy/web/overlays/prod
+  targetNamespace: prod
+  prune: true
